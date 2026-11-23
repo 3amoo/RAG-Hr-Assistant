@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.6.14-python3.10-bookworm
+FROM ghcr.io/astral-sh/uv:0.9.13-python3.14-bookworm
 
 WORKDIR /app
 
@@ -16,6 +16,10 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY src/requirements.txt .
+
+# Give wheel downloads a generous timeout; the default 30s can fail on large
+# packages (e.g. openai) over slower networks.
+ENV UV_HTTP_TIMEOUT=120
 
 RUN uv pip install -r requirements.txt --system
 
