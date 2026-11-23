@@ -1,4 +1,12 @@
+# Local agent tooling (kept locally, not published)
 .aider*
+.agents
+.claude/
+.cursor/
+.codestudio/
+.qwen/
+.zencoder/
+skills-lock.json
 
 # Python
 __pycache__/
@@ -21,6 +29,8 @@ Thumbs.db
 # Internal planning documents
 PLAN.md
 PRODUCTION_PLAN.md
+KNOWN_ISSUES.md
+UPGRADE_PLAN.md
 
 # Environment and local secrets
 .env
@@ -42,6 +52,7 @@ logs/
 
 # Local agent tooling (kept locally, not published)
 AGENTS.md
+TESTING.md
 
 # Local tooling config with machine-specific endpoints
 opencode.jsonc
