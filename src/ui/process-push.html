@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>معالجة وفهرسة</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <h1>معالجة وفهرسة</h1>
+      <p>ابدأ سير عمل يحوّل الملف إلى مقاطع ثم يدفعها إلى الفهرس تلقائيًا.</p>
+
+      <form id="process-form">
+        <label class="field">
+          <span>معرّف الملف (file_id)</span>
+          <input id="process-file-id" name="file_id" type="text" dir="ltr" placeholder="مثال: policy_abc.pdf">
+        </label>
+
+        <div class="form-row">
+          <label class="field">
+            <span>حجم المقطع</span>
+            <input id="process-chunk-size" name="chunk_size" type="number" min="1" value="1000">
+          </label>
+          <label class="field">
+            <span>حجم التداخل</span>
+            <input id="process-overlap-size" name="overlap_size" type="number" min="0" value="200">
+          </label>
+          <button id="process-button" class="btn btn-primary" type="submit">بدء المعالجة والفهرسة</button>
+        </div>
+
+        <label class="field">
+          <span><input id="process-do-reset" name="do_reset" type="checkbox"> إعادة ضبط المقاطع الحالية (قد يحذف المقاطع الموجودة).</span>
+        </label>
+      </form>
+    </section>
+
+    <section id="process-result" class="card" aria-live="polite">
+      <p class="settings-hint">ستظهر نتيجة بدء سير العمل هنا.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderChrome } from "./js/common.js";
+    import { initProcessPush } from "./js/process-push.js";
+
+    renderChrome("process-push");
+    initProcessPush();
+  </script>
+</body>
+</html>

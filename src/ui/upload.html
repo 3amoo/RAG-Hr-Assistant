@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>رفع ملف</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <h1>رفع ملف</h1>
+      <p>ارفع سياسة أو سيرة ذاتية إلى مساحة المشروع الحالي.</p>
+
+      <form id="upload-form">
+        <label class="field">
+          <span>الملف</span>
+          <input id="upload-file" name="file" type="file">
+        </label>
+        <p id="file-info" class="settings-hint">لم يتم اختيار ملف.</p>
+        <button id="upload-button" class="btn btn-primary" type="submit">رفع</button>
+      </form>
+
+      <p class="settings-hint">تحتاج صفحتا المعالجة إلى معرّف الملف file_id وليس معرّف الأصل asset_id.</p>
+    </section>
+
+    <section id="upload-result" class="card" aria-live="polite">
+      <p class="settings-hint">ستظهر نتيجة الرفع هنا.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderChrome } from "./js/common.js";
+    import { initUpload } from "./js/upload.js";
+
+    renderChrome("upload");
+    initUpload();
+  </script>
+</body>
+</html>

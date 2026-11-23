@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>اسأل</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <h1>اسأل مساعد الموارد البشرية</h1>
+      <p>اطرح سؤالًا وستظهر إجابة مدعومة بالاقتباسات من المستندات المتاحة.</p>
+
+      <form id="ask-form">
+        <label class="field">
+          <span>سؤالك</span>
+          <textarea id="ask-text" name="text" maxlength="1024" placeholder="مثال: ما سياسة الإجازة السنوية؟"></textarea>
+          <small id="text-counter" class="settings-hint">0 / 1024</small>
+        </label>
+
+        <div class="form-row">
+          <label class="field">
+            <span>عدد المقاطع</span>
+            <input id="ask-limit" name="limit" type="number" min="1" max="20" value="5">
+          </label>
+          <button id="ask-button" class="btn btn-primary" type="submit">اسأل</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="ask-result" class="card" aria-live="polite">
+      <p class="settings-hint">ستظهر الإجابة هنا.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderChrome } from "./js/common.js";
+    import { initAsk } from "./js/ask.js";
+
+    renderChrome("ask");
+    initAsk();
+  </script>
+</body>
+</html>

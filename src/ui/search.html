@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بحث</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <h1>بحث في المستندات</h1>
+      <p>ابحث في المقاطع المحفوظة واعرض درجات المطابقة.</p>
+
+      <form id="search-form">
+        <label class="field">
+          <span>نص البحث</span>
+          <textarea id="search-text" name="text" maxlength="1024" placeholder="اكتب سؤالك أو كلمة بحث..."></textarea>
+          <small id="text-counter" class="settings-hint">0 / 1024</small>
+        </label>
+
+        <div class="form-row">
+          <label class="field">
+            <span>عدد النتائج</span>
+            <input id="search-limit" name="limit" type="number" min="1" max="20" value="5">
+          </label>
+          <button id="search-button" class="btn btn-primary" type="submit">بحث</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="search-results" class="card" aria-live="polite">
+      <p class="settings-hint">ستظهر النتائج هنا بعد البحث.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderChrome } from "./js/common.js";
+    import { initSearch } from "./js/search.js";
+
+    renderChrome("search");
+    initSearch();
+  </script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>فهرسة</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <h1>فهرسة المستندات</h1>
+      <p>ابدأ مهمة في الخلفية لدفع المقاطع المحفوظة إلى الفهرس.</p>
+
+      <form id="push-form">
+        <label class="field">
+          <span><input id="push-do-reset" name="do_reset" type="checkbox"> إعادة ضبط الفهرس (قد يؤدي إلى إسقاط الفهرس الحالي).</span>
+        </label>
+        <button id="push-button" class="btn btn-primary" type="submit">بدء الفهرسة</button>
+      </form>
+    </section>
+
+    <section id="push-result" class="card" aria-live="polite">
+      <p class="settings-hint">ستظهر نتيجة بدء الفهرسة هنا.</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderChrome } from "./js/common.js";
+    import { initPush } from "./js/push.js";
+
+    renderChrome("push");
+    initPush();
+  </script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG-Hr-Assistant — Policy copilot</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.5;
+
+      --bg: #0f1216;
+      --surface: #1a1f27;
+      --input-bg: #11151b;
+      --border: #2d3542;
+      --text: #e6e9ee;
+      --muted: #9aa6b6;
+      --accent: #5b8cff;
+      --notice-bg: #2a2418;
+      --notice-border: #6b5420;
+      --notice-text: #fde68a;
+      --ok-bg: #14342a;
+      --ok-text: #6ee7a8;
+      --warn-bg: #3a2f14;
+      --warn-text: #fcd34d;
+      --error-bg: #35191c;
+      --error-border: #7f2b2b;
+      --error-text: #fca5a5;
+      --code-bg: #242b35;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    a { color: var(--accent); }
+
+    main {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 0 16px;
+    }
+
+    h1 { margin-bottom: 4px; }
+    .subtitle { margin-top: 0; color: var(--muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .notice {
+      background: var(--notice-bg);
+      border: 1px solid var(--notice-border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      color: var(--notice-text);
+    }
+    .notice h2 { margin: 0 0 8px; font-size: 1.05rem; }
+    .notice p { margin: 8px 0; }
+    .notice code, code {
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 0.9em;
+    }
+    .notice a { color: inherit; }
+
+    .row { display: flex; gap: 16px; flex-wrap: wrap; }
+    .row label { flex: 1; min-width: 200px; }
+
+    label { display: block; font-weight: 600; margin-bottom: 10px; }
+
+    input, textarea {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 6px;
+      padding: 8px 10px;
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+
+    .actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 18px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    #status { color: var(--muted); font-size: 0.9rem; }
+
+    .server-status {
+      display: inline-block;
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--code-bg);
+      color: var(--muted);
+    }
+    .server-status.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .server-status.warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .result-head { display: flex; align-items: center; gap: 12px; }
+    .result-head h2 { margin-bottom: 8px; }
+
+    .badge {
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+    .badge.low { background: var(--warn-bg); color: var(--warn-text); }
+
+    .citation {
+      border-top: 1px solid var(--border);
+      padding: 10px 0;
+    }
+    .citation:first-child { border-top: 0; }
+    .meta { font-size: 0.85rem; color: var(--muted); }
+    blockquote { margin: 6px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); }
+
+    .error { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+    .hidden { display: none; }
+
+    footer { margin-top: 20px; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>RAG-Hr-Assistant</h1>
+    <p class="subtitle">
+      Local HR policy copilot. Answers come only from indexed documents.
+      <span id="server-status" class="server-status">Checking server…</span>
+    </p>
+
+    <section id="notice" class="notice hidden" role="alert">
+      <h2>This page was opened directly from disk</h2>
+      <p>
+        The form renders, but browsers block requests from <code>file://</code>
+        pages to the API. Start the server, then use the HTTP address below:
+      </p>
+      <p>
+        <code>cd src</code> → <code>uvicorn main:app --reload</code> →
+        <a href="http://localhost:8000/ui/">http://localhost:8000/ui/</a>
+      </p>
+    </section>
+
+    <section class="card">
+      <label for="api-base">API base URL
+        <input id="api-base" type="text" spellcheck="false" autocomplete="off">
+      </label>
+
+      <div class="row">
+        <label>API key
+          <input id="api-key" type="password" placeholder="X-API-Key" autocomplete="off">
+        </label>
+        <label>Project ID
+          <input id="project-id" type="number" value="1" min="1">
+        </label>
+      </div>
+
+      <label for="question">Question</label>
+      <textarea id="question" rows="3" placeholder="How many days of annual leave do employees get?"></textarea>
+
+      <div class="actions">
+        <button id="ask">Ask</button>
+        <span id="status" role="status"></span>
+      </div>
+    </section>
+
+    <section id="result" class="card hidden">
+      <div class="result-head">
+        <h2>Answer</h2>
+        <span id="confidence" class="badge"></span>
+      </div>
+      <p id="answer"></p>
+
+      <h3>Citations</h3>
+      <div id="citations"></div>
+    </section>
+
+    <section id="error" class="card error hidden" role="alert"></section>
+
+    <footer>
+      Press <code>Ctrl</code>+<code>Enter</code> to ask. Interactive API docs are at
+      <a href="http://localhost:8000/docs">/docs</a>.
+    </footer>
+  </main>
+
+  <noscript>
+    <p style="max-width:760px;margin:0 auto;padding:0 16px">
+      JavaScript is required to send questions to the API.
+    </p>
+  </noscript>
+
+  <script>
+    const apiBaseInput = document.getElementById("api-base");
+    const apiKeyInput = document.getElementById("api-key");
+    const projectInput = document.getElementById("project-id");
+    const questionInput = document.getElementById("question");
+    const askButton = document.getElementById("ask");
+    const statusEl = document.getElementById("status");
+    const serverStatusEl = document.getElementById("server-status");
+    const noticeEl = document.getElementById("notice");
+    const resultEl = document.getElementById("result");
+    const answerEl = document.getElementById("answer");
+    const confidenceEl = document.getElementById("confidence");
+    const citationsEl = document.getElementById("citations");
+    const errorEl = document.getElementById("error");
+
+    const isFilePage = window.location.protocol === "file:";
+
+    function apiBase() {
+      return apiBaseInput.value.trim().replace(/\/+$/, "");
+    }
+
+    function setServerStatus(message, kind) {
+      serverStatusEl.textContent = message;
+      serverStatusEl.className = "server-status" + (kind ? " " + kind : "");
+    }
+
+    async function checkServer() {
+      if (isFilePage) {
+        setServerStatus("Opened from disk", "warn");
+        return;
+      }
+      try {
+        const response = await fetch(apiBase() + "/api/v1/");
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        setServerStatus("Connected" + (data.app_name ? " · " + data.app_name : ""), "ok");
+      } catch (error) {
+        setServerStatus("Offline — start uvicorn", "warn");
+      }
+    }
+
+    function renderCitations(citations) {
+      citationsEl.replaceChildren();
+
+      if (!citations.length) {
+        const empty = document.createElement("p");
+        empty.className = "meta";
+        empty.textContent = "No citations.";
+        citationsEl.append(empty);
+        return;
+      }
+
+      for (const citation of citations) {
+        const meta = [
+          citation.asset_name && `Document: ${citation.asset_name}`,
+          citation.page != null && `Page: ${citation.page}`,
+          citation.doc_type && `Type: ${citation.doc_type}`,
+          citation.section && `Section: ${citation.section}`,
+          citation.chunk_id != null && `Chunk: ${citation.chunk_id}`,
+          citation.score != null && `Score: ${Number(citation.score).toFixed(3)}`,
+        ].filter(Boolean).join(" · ");
+
+        const item = document.createElement("div");
+        item.className = "citation";
+        const metaLine = document.createElement("div");
+        metaLine.className = "meta";
+        metaLine.textContent = meta;
+        const quote = document.createElement("blockquote");
+        quote.textContent = citation.quote ?? "";
+        item.append(metaLine, quote);
+        citationsEl.append(item);
+      }
+    }
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.classList.remove("hidden");
+    }
+
+    async function ask() {
+      const question = questionInput.value.trim();
+      const projectId = projectInput.value.trim();
+      if (!question || !projectId) {
+        showError("Enter a project ID and a question.");
+        return;
+      }
+
+      errorEl.classList.add("hidden");
+      resultEl.classList.add("hidden");
+      statusEl.textContent = "Asking…";
+      askButton.disabled = true;
+
+      try {
+        const headers = {"Content-Type": "application/json"};
+        const apiKey = apiKeyInput.value.trim();
+        if (apiKey) headers["X-API-Key"] = apiKey;
+
+        const url = apiBase() + "/api/v1/nlp/index/answer/" + encodeURIComponent(projectId);
+        const response = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({text: question, limit: 5}),
+        });
+
+        let data;
+        try {
+          data = await response.json();
+        } catch (error) {
+          data = {};
+        }
+
+        if (!response.ok) {
+          showError(data.detail || data.signal || `Request failed (${response.status})`);
+          return;
+        }
+
+        answerEl.textContent = data.answer ?? "";
+        confidenceEl.textContent = data.low_confidence ? "Low confidence" : "Grounded";
+        confidenceEl.className = data.low_confidence ? "badge low" : "badge";
+        renderCitations(data.citations || []);
+        resultEl.classList.remove("hidden");
+      } catch (error) {
+        showError(String(error));
+      } finally {
+        statusEl.textContent = "";
+        askButton.disabled = false;
+      }
+    }
+
+    apiBaseInput.value = isFilePage ? "http://localhost:8000" : "";
+    if (isFilePage) noticeEl.classList.remove("hidden");
+
+    askButton.addEventListener("click", ask);
+    apiBaseInput.addEventListener("change", checkServer);
+    questionInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) ask();
+    });
+
+    checkServer();
+  </script>
+</body>
+</html>
