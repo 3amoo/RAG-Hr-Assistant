@@ -154,6 +154,18 @@ class NLPController(BaseController):
             doc for doc in retrieved_documents if float(doc.score) >= threshold
         ]
 
+        # Repeated index entries can surface the same chunk several times.
+        # Keep the first (highest-scoring) hit per chunk so the limited prompt
+        # budget spans more distinct evidence.
+        seen_chunk_ids = set()
+        unique_documents = []
+        for doc in relevant_documents:
+            if doc.chunk_id in seen_chunk_ids:
+                continue
+            seen_chunk_ids.add(doc.chunk_id)
+            unique_documents.append(doc)
+        relevant_documents = unique_documents
+
         if not relevant_documents:
             return self._refusal()
 

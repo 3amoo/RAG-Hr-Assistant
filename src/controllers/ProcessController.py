@@ -76,7 +76,7 @@ class ProcessController(BaseController):
         return None
 
     def process_file_content(self, file_content: list, file_id: str,
-                             chunk_size: int = 100, overlap_size: int = 20):
+                             chunk_size: int = 1000, overlap_size: int = 200):
         chunks = []
 
         for record in file_content:
@@ -94,12 +94,12 @@ class ProcessController(BaseController):
         return chunks
 
     def process_simpler_splitter(self, text: str, metadata: dict,
-                                 chunk_size: int, overlap_size: int = 20):
+                                 chunk_size: int, overlap_size: int = 200):
         text = (text or "").strip()
         if not text:
             return []
 
-        chunk_size = max(int(chunk_size or 100), 1)
+        chunk_size = max(int(chunk_size or 1000), 1)
         overlap_size = max(int(overlap_size or 0), 0)
         overlap_size = min(overlap_size, chunk_size - 1)
 
