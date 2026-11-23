@@ -105,10 +105,14 @@ class OpenAIProvider(LLMInterface):
             self.logger.error("Embedding model for OpenAI was not set")
             return None
         
-        response = self.client.embeddings.create(
-            model = self.embedding_model_id,
-            input = text,
-        )
+        request_kwargs = {
+            "model": self.embedding_model_id,
+            "input": text,
+        }
+        if self.embedding_size:
+            request_kwargs["dimensions"] = self.embedding_size
+
+        response = self.client.embeddings.create(**request_kwargs)
 
         if not response or not response.data or len(response.data) == 0 or not response.data[0].embedding:
             self.logger.error("Error while embedding text with OpenAI")

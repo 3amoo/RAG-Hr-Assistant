@@ -20,16 +20,16 @@ POSTGRES_MAIN_DATABASE="minihr"
 # ========================= LLM Config =========================
 # Choose OPENAI, COHERE, or GEMINI for either backend.
 GENERATION_BACKEND="OPENAI"
-EMBEDDING_BACKEND="COHERE"
+EMBEDDING_BACKEND="OPENAI"
 
 OPENAI_API_KEY="sk-your-openai-key"
-OPENAI_API_URL=""
+OPENAI_API_URL="https://openrouter.ai/api/v1"
 COHERE_API_KEY="your-cohere-key"
 GEMINI_API_KEY="your-gemini-key"
 
-GENERATION_MODEL_ID_LITERAL=["gpt-4o-mini", "gpt-4o"]
-GENERATION_MODEL_ID="gpt-4o-mini"
-EMBEDDING_MODEL_ID="embed-multilingual-v3.0"
+GENERATION_MODEL_ID_LITERAL=["gpt-4o-mini", "gpt-4o", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]
+GENERATION_MODEL_ID="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+EMBEDDING_MODEL_ID="nvidia/nemotron-3.5-embed-1b:free"
 EMBEDDING_MODEL_SIZE=1024
 
 INPUT_DAFAULT_MAX_CHARACTERS=1024
