@@ -49,13 +49,22 @@ class ChunkModel(BaseDataModel):
 
         return chunk
 
+
+
     async def insert_many_chunks(self, chunks: list, batch_size: int = 100):
+        if batch_size < 1:
+            raise ValueError("batch_size must be at least 1")
+
         async with self.db_client() as session:
             async with session.begin():
                 for i in range(0, len(chunks), batch_size):
                     session.add_all(chunks[i:i + batch_size])
+                    await session.flush()
 
         return len(chunks)
+
+
+
 
     async def delete_chunks_by_project_id(self, project_id: int):
         async with self.db_client() as session:
@@ -65,15 +74,26 @@ class ChunkModel(BaseDataModel):
 
         return result.rowcount
 
-    async def get_project_chunks(self, project_id: int, page_no: int = 1, page_size: int = 50):
+    async def get_project_chunks(
+        self,
+        project_id: int,
+        page_size: int = 50,
+        last_chunk_order: int = None,
+        last_chunk_id: int = None,
+    ):
         async with self.db_client() as session:
-            stmt = (
-                select(DataChunk)
-                .where(DataChunk.chunk_project_id == project_id)
-                .order_by(DataChunk.chunk_order)
-                .offset((page_no - 1) * page_size)
-                .limit(page_size)
-            )
+            stmt = select(DataChunk).where(DataChunk.chunk_project_id == project_id)
+
+            if last_chunk_order is not None and last_chunk_id is not None:
+                stmt = stmt.where(
+                    (DataChunk.chunk_order > last_chunk_order)
+                    | (
+                        (DataChunk.chunk_order == last_chunk_order)
+                        & (DataChunk.chunk_id > last_chunk_id)
+                    )
+                )
+
+            stmt = stmt.order_by(DataChunk.chunk_order, DataChunk.chunk_id).limit(page_size)
             result = await session.execute(stmt)
             records = result.scalars().all()
 

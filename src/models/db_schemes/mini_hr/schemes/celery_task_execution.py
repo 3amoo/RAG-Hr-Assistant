@@ -26,6 +26,8 @@ class CeleryTaskExecution(SQLAlchemyBase):
     # be stored directly without converting it to uuid.UUID first.
     celery_task_id = Column(String(36), nullable=True)
 
+    
+    # Python-side default only; no server_default in migration 0002.
     status = Column(String(20), nullable=False, default="PENDING")
 
     task_args = Column(JSONB, nullable=True)

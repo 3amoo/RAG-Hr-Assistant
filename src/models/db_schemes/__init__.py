@@ -6,4 +6,6 @@ from models.db_schemes.mini_hr.schemes import (
     RetrievedDocument,
     CeleryTaskExecution,
     Department,
+    ProjectIndexGeneration,
+    ProjectIndexRun,
 )

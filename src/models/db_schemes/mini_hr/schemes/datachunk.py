@@ -3,7 +3,7 @@
 # ======================================================
 
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, Text, func
@@ -45,11 +45,12 @@ class DataChunk(SQLAlchemyBase):
     __table_args__ = (
         Index("ix_chunk_project_id", chunk_project_id),
         Index("ix_chunk_asset_id", chunk_asset_id),
+        Index("ix_chunk_project_order_id", chunk_project_id, chunk_order, chunk_id)
     )
 
 
 class RetrievedDocument(BaseModel):
     text: str
     score: float
-    chunk_id: Optional[int] = None
-    metadata: Dict[str, Any] = {}
+    chunk_id: int | None = None
+    metadata: dict[str, Any] = {}

@@ -4,10 +4,11 @@
 
 from sqlalchemy import func
 from sqlalchemy.future import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+import uuid
 
 from .BaseDataModel import BaseDataModel
 from .db_schemes import Project
-
 
 # ======================================================
 # Func.
@@ -40,20 +41,29 @@ class ProjectModel(BaseDataModel):
     async def get_project_or_create_one(self, project_id: int):
         async with self.db_client() as session:
             async with session.begin():
-                query = select(Project).where(Project.project_id == project_id)
-                result = await session.execute(query)
+                stmt = (
+                    pg_insert(Project)
+                    .values(project_id=project_id, project_uuid=uuid.uuid4())
+                    .on_conflict_do_nothing(index_elements=[Project.project_id])
+                    .returning(Project)
+                )
+                result = await session.execute(stmt)
                 project = result.scalar_one_or_none()
 
                 if project is None:
-                    project = Project(project_id=project_id)
-                    session.add(project)
-
-            if project is not None:
-                await session.refresh(project)
+                    result = await session.execute(
+                        select(Project).where(Project.project_id == project_id)
+                    )
+                    project = result.scalar_one()
 
         return project
 
     async def get_all_projects(self, page: int = 1, page_size: int = 10):
+        if page < 1:
+            raise ValueError("page must be at least 1")
+        if page_size < 1:
+            raise ValueError("page_size must be at least 1")
+
         async with self.db_client() as session:
             total_documents = await session.execute(select(func.count(Project.project_id)))
             total_documents = total_documents.scalar_one()
