@@ -47,4 +47,7 @@ class VectorDBProviderFactory:
                 index_threshold=self.config.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
             )
         
-        return None
+        raise ValueError(
+            f"Unsupported vector DB backend {provider!r}; "
+            f"supported: {[item.value for item in VectorDBEnums]}"
+        )

@@ -29,11 +29,12 @@ class PgVectorTableSchemeEnums(Enum):
     VECTOR = 'vector'
     CHUNK_ID = 'chunk_id'
     METADATA = 'metadata'
+    GENERATION_ID = 'generation_id'
     _PREFIX = 'vectors_'
 
 class PgVectorDistanceMethodEnums(Enum):
     COSINE = "vector_cosine_ops"
-    DOT = "vector_l2_ops"
+    DOT = "vector_ip_ops"
 
 class PgVectorIndexTypeEnums(Enum):
     HNSW = "hnsw"

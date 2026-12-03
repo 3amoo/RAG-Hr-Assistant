@@ -1,1 +1,3 @@
 # VectorDB stores package
+from models.db_schemes.mini_hr.schemes.project_index_generation import ProjectIndexGeneration
+from models.db_schemes.mini_hr.schemes.project_index_run import ProjectIndexRun

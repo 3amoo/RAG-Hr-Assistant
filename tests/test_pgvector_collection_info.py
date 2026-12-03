@@ -30,10 +30,10 @@ class _Session:
 
     def begin(self):
         return self
-
+    
     async def execute(self, sql, params=None):
         statement = str(sql)
-        self.executed.append(statement)
+        self.executed.append((statement, params or {}))
         if "pg_tables" in statement:
             row = None
             if self.table_exists:
@@ -62,8 +62,11 @@ async def test_missing_collection_returns_none_without_counting_rows():
     result = await provider.get_collection_info("vectors_1024_1")
 
     assert result is None
-    # Only the table-info lookup should have run; COUNT(*) must be skipped.
+        
     assert len(session.executed) == 1
+    sql, params = session.executed[0]
+    assert "pg_tables" in sql
+    assert params == {"collection_name": "vectors_1024_1"}
 
 
 @pytest.mark.asyncio
@@ -77,3 +80,8 @@ async def test_existing_collection_returns_info_and_count():
     assert result["table_info"]["tablename"] == "vectors_1024_1"
     assert result["table_info"]["schemaname"] == "public"
     assert len(session.executed) == 2
+    assert "pg_tables" in session.executed[0][0]
+    assert session.executed[0][1] == {"collection_name": "vectors_1024_1"}
+    count_sql, count_params = session.executed[1]
+    assert "COUNT(*)" in count_sql
+    assert count_params == {}
