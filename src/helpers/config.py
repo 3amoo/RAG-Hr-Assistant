@@ -3,8 +3,6 @@
 # ======================================================
 
 from functools import lru_cache
-from typing import List
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,15 +42,15 @@ class Settings(BaseSettings):
     COHERE_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
 
-    GENERATION_MODEL_ID_LITERAL: List[str] = []
     GENERATION_MODEL_ID: str = ""
     EMBEDDING_MODEL_ID: str = ""
     EMBEDDING_MODEL_SIZE: int = 1024
     INPUT_DAFAULT_MAX_CHARACTERS: int = 1024
     GENERATION_DAFAULT_MAX_TOKENS: int = 200
     GENERATION_DAFAULT_TEMPERATURE: float = 0.1
+    # Upper bound for a single upstream LLM request (generation or embedding).
+    LLM_REQUEST_TIMEOUT_SECONDS: float = 30.0
 
-    VECTOR_DB_BACKEND_LITERAL: List[str] = []
     VECTOR_DB_BACKEND: str
     VECTOR_DB_PATH: str
     VECTOR_DB_DISTANCE_METHOD: str = "cosine"

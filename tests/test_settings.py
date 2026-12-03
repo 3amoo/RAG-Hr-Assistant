@@ -1,9 +1,20 @@
-from helpers.config import get_settings
+from helpers.config import Settings
 
 
-def test_security_and_retrieval_defaults():
-    settings = get_settings()
+def test_security_and_retrieval_defaults(monkeypatch):
+    # conftest injects these to make the app testable; remove them so this
+    # test checks the model's own defaults, not the test environment.
+    for name in (
+        "API_KEY",
+        "METRICS_PATH",
+        "MIN_RETRIEVAL_SCORE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings(_env_file=None)
+
     assert settings.API_KEY == ""
     assert settings.METRICS_PATH == "/metrics"
     assert settings.MIN_RETRIEVAL_SCORE == 0.25
     assert settings.FLOWER_AUTH_USER == "admin"
+    assert settings.LLM_REQUEST_TIMEOUT_SECONDS == 30.0

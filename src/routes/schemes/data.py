@@ -3,7 +3,6 @@
 # ======================================================
 
 from pydantic import BaseModel
-from typing import Optional
 
 
 # ======================================================
@@ -13,7 +12,7 @@ from typing import Optional
 # ======================================================
 
 class ProcessRequest(BaseModel):
-    file_id: str = None
-    chunk_size: Optional[int] = 1000
-    overlap_size: Optional[int] = 200
-    do_reset: Optional[int] = 0
+    file_id: str | None = None
+    chunk_size: int | None = 1000
+    overlap_size: int | None = 200
+    do_reset: int | None = 0

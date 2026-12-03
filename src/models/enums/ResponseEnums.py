@@ -33,4 +33,7 @@ class ResponseSignal(Enum):
     RAG_ANSWER_REFUSED = "rag_answer_refused"
     DATA_PUSH_TASK_READY="data_push_task_ready"
     PROCESS_AND_PUSH_WORKFLOW_READY="process_and_push_workflow_ready"
+    INDEXING_RUN_CONFLICT = "indexing_run_conflict"
+    INDEXING_RUN_ALREADY_COMPLETED = "indexing_run_already_completed"
+    NO_ACTIVE_INDEX_GENERATION = "no_active_index_generation"
     

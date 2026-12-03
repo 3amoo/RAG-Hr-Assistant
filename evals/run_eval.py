@@ -87,7 +87,7 @@ class FakeEmbedding:
     def __init__(self, state):
         self.state = state
 
-    def embed_text(self, text, document_type=None):
+    async def embed_text(self, text, document_type=None):
         texts = text if isinstance(text, list) else [text]
         self.state["query"] = texts[0]
         return [[0.1] * self.embedding_size for _ in texts]
@@ -103,7 +103,7 @@ class FakeGeneration:
     def construct_prompt(self, prompt, role):
         return {"role": role, "content": prompt}
 
-    def generate_text(self, prompt, chat_history=None):
+    async def generate_text(self, prompt, chat_history=None):
         return "Based on the indexed policy, here is the answer."
 
 
@@ -116,7 +116,7 @@ class LexicalVectorDB:
         self.corpus_tokens = corpus_tokens
         self.idf = idf
 
-    async def search_by_vector(self, collection_name, vector, limit):
+    async def search_by_vector(self, collection_name, vector, limit, generation_id=None):
         query_tokens = tokenize(self.state["query"])
         scored = [
             (lexical_score(query_tokens, tokens, self.idf), index)
@@ -136,6 +136,9 @@ class LexicalVectorDB:
             )
             for score, index in scored[:limit]
         ]
+
+    async def delete_generation_vectors(self, collection_name: str, generation_id):
+        return 0
 
 
 class FakeProject:

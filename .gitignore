@@ -1,12 +1,22 @@
 # Local agent tooling (kept locally, not published)
 .aider*
 .agents
+.agents/skills/py-review/
+.agents/skills/py-type-safety/
+.agents/skills/py-error-handling/
+.agents/skills/py-anti-patterns/
+.agents/skills/py-async-patterns/
+.agents/skills/py-code-style/
+.agents/skills/py-review-install.json
+.opencode/skills/
 .claude/
 .cursor/
 .codestudio/
 .qwen/
 .zencoder/
 skills-lock.json
+
+BUG_REVIEW.md
 
 # Python
 __pycache__/

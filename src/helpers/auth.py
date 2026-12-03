@@ -31,7 +31,9 @@ async def verify_api_key(
     if not settings.API_KEY:
         return None
 
-    if api_key is None or not hmac.compare_digest(api_key, settings.API_KEY):
+    if api_key is None or not hmac.compare_digest(
+        api_key.encode("utf-8"), settings.API_KEY.encode("utf-8")
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing API key",

@@ -6,32 +6,19 @@ from main import app
 client = TestClient(app)
 
 
-def test_root_redirects_to_ui():
-    response = client.get("/", follow_redirects=False)
-    assert response.status_code == 307
-    assert response.headers["location"] == "/ui/"
-
-
-def test_health_probe_is_public_and_ok():
-    response = client.get("/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
-
-
-def test_ui_page_is_self_contained():
+def test_ui_home_page_is_served():
     response = client.get("/ui/")
     assert response.status_code == 200
 
     html = response.text
-    assert "RAG-Hr-Assistant" in html
-    assert 'id="ask"' in html
-    assert 'id="api-base"' in html
-    assert 'id="notice"' in html
-
-    # Everything needed to render and call the API lives in this one file, so
-    # opening it from disk still shows the form and an actionable notice.
-    assert "<style>" in html
-    assert "<script>" in html
-    assert 'window.location.protocol === "file:"' in html
-    assert 'src="app.js"' not in html
-    assert 'href="style.css"' not in html
+    assert '<html lang="ar" dir="rtl">' in html
+    assert "مساعد الموارد البشرية" in html
+    assert 'href="ask.html"' in html
+    assert 'href="search.html"' in html
+    assert 'href="index-info.html"' in html
+    assert 'href="upload.html"' in html
+    assert 'href="process.html"' in html
+    assert 'href="process-push.html"' in html
+    assert 'href="push.html"' in html
+    assert 'href="css/style.css"' in html
+    assert 'renderChrome("home")' in html

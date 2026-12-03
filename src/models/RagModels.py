@@ -2,10 +2,7 @@
 # Import Libs
 # ======================================================
 
-from typing import List, Optional
-
 from pydantic import BaseModel
-
 
 # ======================================================
 # Func.
@@ -15,16 +12,17 @@ from pydantic import BaseModel
 # ======================================================
 
 class Citation(BaseModel):
-    chunk_id: Optional[int] = None
-    asset_name: Optional[str] = None
-    doc_type: Optional[str] = None
-    page: Optional[int] = None
-    section: Optional[str] = None
+    chunk_id: int | None = None
+    asset_name: str | None = None
+    doc_type: str | None = None
+    page: int | None = None
+    section: str | None = None
     score: float
     quote: str
 
 
 class RagAnswer(BaseModel):
     answer: str
-    citations: List[Citation] = []
+    citations: list[Citation] = []
     low_confidence: bool = False
+    upstream_error: str | None = None

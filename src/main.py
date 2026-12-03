@@ -29,6 +29,8 @@ from sqlalchemy.orm import sessionmaker
 # Import metrics setup
 from utils.metrics import setup_metrics
 
+from sqlalchemy.engine import URL
+
 
 # ======================================================
 # Func.
@@ -47,9 +49,17 @@ setup_metrics(app, metrics_path=get_settings().METRICS_PATH)
 async def startup_span():
     settings = get_settings()
 
-    postgres_conn = f"postgresql+asyncpg://{settings.POSTGRES_USERNAME}:{settings.POSTGRES_PASSWORD}@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_MAIN_DATABASE}"
+    postgres_conn = URL.create(
+        drivername="postgresql+asyncpg",
+        username=settings.POSTGRES_USERNAME,
+        password=settings.POSTGRES_PASSWORD,
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        database=settings.POSTGRES_MAIN_DATABASE,
+    ).render_as_string(hide_password=False)
 
     app.db_engine = create_async_engine(postgres_conn)
+
     app.db_client = sessionmaker(
         app.db_engine, class_=AsyncSession, expire_on_commit=False
     )

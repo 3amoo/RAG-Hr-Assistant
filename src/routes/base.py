@@ -2,10 +2,8 @@
 # Import Libs
 # ======================================================
 
-from fastapi import FastAPI, APIRouter, Depends
-import os
+from fastapi import APIRouter, Depends
 from helpers.config import get_settings, Settings
-from time import sleep
 import logging
 
 
