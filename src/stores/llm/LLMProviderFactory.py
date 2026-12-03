@@ -26,7 +26,10 @@ class LLMProviderFactory:
                 api_url = self.config.OPENAI_API_URL,
                 default_input_max_characters=self.config.INPUT_DAFAULT_MAX_CHARACTERS,
                 default_generation_max_output_tokens=self.config.GENERATION_DAFAULT_MAX_TOKENS,
-                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE
+                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE,
+                request_timeout_seconds=getattr(
+                    self.config, "LLM_REQUEST_TIMEOUT_SECONDS", 30.0
+                ),
             )
 
         if provider == LLMEnums.COHERE.value:
@@ -34,7 +37,10 @@ class LLMProviderFactory:
                 api_key = self.config.COHERE_API_KEY,
                 default_input_max_characters=self.config.INPUT_DAFAULT_MAX_CHARACTERS,
                 default_generation_max_output_tokens=self.config.GENERATION_DAFAULT_MAX_TOKENS,
-                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE
+                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE,
+                request_timeout_seconds=getattr(
+                    self.config, "LLM_REQUEST_TIMEOUT_SECONDS", 30.0
+                ),
             )
 
         if provider == LLMEnums.GEMINI.value:
@@ -42,7 +48,13 @@ class LLMProviderFactory:
                 api_key = self.config.GEMINI_API_KEY,
                 default_input_max_characters=self.config.INPUT_DAFAULT_MAX_CHARACTERS,
                 default_generation_max_output_tokens=self.config.GENERATION_DAFAULT_MAX_TOKENS,
-                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE
+                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE,
+                request_timeout_ms=int(
+                    getattr(self.config, "LLM_REQUEST_TIMEOUT_SECONDS", 30.0) * 1000
+                ),
             )
 
-        return None
+        raise ValueError(
+            f"Unsupported LLM backend {provider!r}; "
+            f"supported: {[item.value for item in LLMEnums]}"
+        )

@@ -1,6 +1,8 @@
 import importlib
 from types import SimpleNamespace
 
+import pytest
+
 from stores.llm.LLMEnums import DocumentTypeEnum, GeminiEnums, LLMEnums
 from stores.llm.LLMProviderFactory import LLMProviderFactory
 from stores.llm.providers.GeminiProvider import GeminiProvider
@@ -11,19 +13,25 @@ class _Models:
         self.generate_calls = []
         self.embed_calls = []
 
-    def generate_content(self, **kwargs):
+    async def generate_content(self, **kwargs):
         self.generate_calls.append(kwargs)
         return SimpleNamespace(text="grounded answer")
 
-    def embed_content(self, **kwargs):
+    async def embed_content(self, **kwargs):
         self.embed_calls.append(kwargs)
-        return SimpleNamespace(embeddings=[SimpleNamespace(values=[0.1, 0.2, 0.3])])
+        size = getattr(kwargs.get("config"), "output_dimensionality", None) or 3
+        return SimpleNamespace(embeddings=[SimpleNamespace(values=[0.1] * size)])
+
+class _AIO:
+    def __init__(self, models):
+        self.models = models
 
 
 class _Client:
     def __init__(self, api_key=None):
         self.api_key = api_key
         self.models = _Models()
+        self.aio = _AIO(self.models)
 
 
 def _install_fake_client(monkeypatch):
@@ -31,7 +39,8 @@ def _install_fake_client(monkeypatch):
     monkeypatch.setattr(module.genai, "Client", _Client)
 
 
-def test_generate_text_uses_gemini_roles_and_system_instruction(monkeypatch):
+@pytest.mark.asyncio
+async def test_generate_text_uses_gemini_roles_and_system_instruction(monkeypatch):
     _install_fake_client(monkeypatch)
     provider = GeminiProvider(api_key="test-key")
     provider.set_generation_model("gemini-2.5-flash")
@@ -40,7 +49,7 @@ def test_generate_text_uses_gemini_roles_and_system_instruction(monkeypatch):
         provider.construct_prompt("You are an HR assistant.", GeminiEnums.SYSTEM.value),
         provider.construct_prompt("Earlier answer.", GeminiEnums.ASSISTANT.value),
     ]
-    answer = provider.generate_text(
+    answer = await provider.generate_text(
         "What is the leave policy?",
         chat_history=history,
         max_output_tokens=50,
@@ -57,17 +66,20 @@ def test_generate_text_uses_gemini_roles_and_system_instruction(monkeypatch):
     assert call["config"].http_options.timeout == 30000
 
 
-def test_embed_text_sets_task_type_and_dimensionality(monkeypatch):
+@pytest.mark.asyncio
+async def test_embed_text_sets_task_type_and_dimensionality(monkeypatch):
     _install_fake_client(monkeypatch)
     provider = GeminiProvider(api_key="test-key")
     provider.set_embedding_model("gemini-embedding-001", 768)
 
-    values = provider.embed_text(
+    values = await provider.embed_text(
         "policy chunk", document_type=DocumentTypeEnum.DOCUMENT.value
     )
-    provider.embed_text("policy question", document_type=DocumentTypeEnum.QUERY.value)
+    await provider.embed_text("policy question", document_type=DocumentTypeEnum.QUERY.value)
 
-    assert values == [[0.1, 0.2, 0.3]]
+    assert len(values) == 1
+    assert len(values[0]) == 768
+    
     document_call, query_call = provider.client.models.embed_calls
     assert document_call["config"].task_type == "RETRIEVAL_DOCUMENT"
     assert query_call["config"].task_type == "RETRIEVAL_QUERY"

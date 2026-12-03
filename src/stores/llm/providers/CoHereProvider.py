@@ -33,9 +33,11 @@ class CoHereProvider(LLMInterface):
     def __init__(self, api_key: str,
                  default_input_max_characters: int = 1000,
                  default_generation_max_output_tokens: int = 1000,
-                 default_generation_temperature: float = 0.1):
+                 default_generation_temperature: float = 0.1,
+                 request_timeout_seconds: float = 30.0):
 
         self.api_key = api_key
+        self.request_timeout_seconds = request_timeout_seconds
 
         self.default_input_max_characters = default_input_max_characters
         self.default_generation_max_output_tokens = default_generation_max_output_tokens
@@ -46,7 +48,11 @@ class CoHereProvider(LLMInterface):
         self.embedding_model_id = None
         self.embedding_size = None
 
-        self.client = cohere.Client(api_key=self.api_key)
+        self.client = cohere.AsyncClient(
+            api_key=self.api_key,
+            timeout=self.request_timeout_seconds,
+            max_retries=1,
+        )
 
         self.enums = CoHereEnums
         self.logger = logger
@@ -61,7 +67,7 @@ class CoHereProvider(LLMInterface):
     def process_text(self, text: str):
         return text[:self.default_input_max_characters].strip()
 
-    def generate_text(self, prompt: str, chat_history: list = None,
+    async def generate_text(self, prompt: str, chat_history: list = None,
                       max_output_tokens: int = None, temperature: float = None):
 
         if not self.client:
@@ -96,14 +102,18 @@ class CoHereProvider(LLMInterface):
             else:
                 history.append(ChatbotMessage(message=content))
 
-        response = self.client.chat(
-            model=self.generation_model_id,
-            message=self.process_text(prompt),
-            preamble=preamble,
-            chat_history=history or None,
-            temperature=temperature,
-            max_tokens=max_output_tokens,
-        )
+        try:
+            response = await self.client.chat(
+                model=self.generation_model_id,
+                message=self.process_text(prompt),
+                preamble=preamble,
+                chat_history=history or None,
+                temperature=temperature,
+                max_tokens=max_output_tokens,
+            )
+        except Exception:
+            self.logger.exception("Error while generating text with CoHere")
+            return None
 
         if not response or not response.text:
             self.logger.error("Error while generating text with CoHere")
@@ -111,7 +121,7 @@ class CoHereProvider(LLMInterface):
 
         return response.text
 
-    def embed_text(self, text: Union[str, List[str]], document_type: str = None):
+    async def embed_text(self, text: Union[str, List[str]], document_type: str = None):
         if not self.client:
             self.logger.error("CoHere client was not set")
             return None
@@ -127,12 +137,16 @@ class CoHereProvider(LLMInterface):
         if document_type == DocumentTypeEnum.QUERY.value:
             input_type = CoHereEnums.QUERY.value
 
-        response = self.client.embed(
-            model=self.embedding_model_id,
-            texts=[self.process_text(t) for t in text],
-            input_type=input_type,
-            embedding_types=["float"],
-        )
+        try:
+            response = await self.client.embed(
+                model=self.embedding_model_id,
+                texts=[self.process_text(t) for t in text],
+                input_type=input_type,
+                embedding_types=["float"],
+            )
+        except Exception:
+            self.logger.exception("Error while embedding text with CoHere")
+            return None
 
         if not response or not response.embeddings:
             self.logger.error("Error while embedding text with CoHere")
@@ -145,7 +159,18 @@ class CoHereProvider(LLMInterface):
         if floats is None:
             floats = embeddings
 
-        return [embedding for embedding in floats]
+        vectors = [embedding for embedding in floats]
+        if self.embedding_size is not None and any(
+            len(vector) != self.embedding_size for vector in vectors
+        ):
+            self.logger.error(
+                "CoHere returned embedding size %s, expected %s",
+                [len(vector) for vector in vectors],
+                self.embedding_size,
+            )
+            return None
+
+        return vectors
 
     def construct_prompt(self, prompt: str, role: str):
         return {

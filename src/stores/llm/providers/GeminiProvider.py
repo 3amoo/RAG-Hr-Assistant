@@ -78,7 +78,7 @@ class GeminiProvider(LLMInterface):
             return str(content)
         return str(content)
 
-    def generate_text(self, prompt: str, chat_history: list = None,
+    async def generate_text(self, prompt: str, chat_history: list = None,
                       max_output_tokens: int = None,
                       temperature: float = None):
 
@@ -137,13 +137,13 @@ class GeminiProvider(LLMInterface):
             config.system_instruction = system_instruction
 
         try:
-            response = self.client.models.generate_content(
+            response = await self.client.aio.models.generate_content(
                 model=self.generation_model_id,
                 contents=contents,
                 config=config,
             )
-        except Exception as e:
-            self.logger.error("Error while generating text with Gemini: %s", e)
+        except Exception:
+            self.logger.exception("Error while generating text with Gemini")
             return None
 
         text = getattr(response, "text", None)
@@ -153,7 +153,7 @@ class GeminiProvider(LLMInterface):
 
         return text
 
-    def embed_text(self, text: Union[str, List[str]],
+    async def embed_text(self, text: Union[str, List[str]],
                    document_type: str = None):
 
         if not self.client:
@@ -180,13 +180,13 @@ class GeminiProvider(LLMInterface):
             config_kwargs["output_dimensionality"] = self.embedding_size
 
         try:
-            response = self.client.models.embed_content(
+            response = await self.client.aio.models.embed_content(
                 model=self.embedding_model_id,
                 contents=[self.process_text(t) for t in text],
                 config=types.EmbedContentConfig(**config_kwargs),
             )
-        except Exception as e:
-            self.logger.error("Error while embedding text with Gemini: %s", e)
+        except Exception:
+            self.logger.exception("Error while embedding text with Gemini")
             return None
 
         embeddings = getattr(response, "embeddings", None)

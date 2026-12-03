@@ -27,12 +27,12 @@ class LLMInterface(ABC):
         pass
 
     @abstractmethod
-    def generate_text(self, prompt: str, chat_history: list = None,
-                      max_output_tokens: int = None, temperature: float = None):
+    async def generate_text(self, prompt: str, chat_history: list = None,
+                            max_output_tokens: int = None, temperature: float = None):
         pass
 
     @abstractmethod
-    def embed_text(self, text, document_type: str = None):
+    async def embed_text(self, text, document_type: str = None):
         pass
 
     @abstractmethod
