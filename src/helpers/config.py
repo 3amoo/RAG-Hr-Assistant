@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     OPENAI_API_URL: str = ""
     COHERE_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    NVIDIA_API_KEY: str = ""
+
 
     GENERATION_MODEL_ID: str = ""
     EMBEDDING_MODEL_ID: str = ""

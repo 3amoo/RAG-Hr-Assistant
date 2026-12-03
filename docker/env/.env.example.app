@@ -21,11 +21,11 @@ POSTGRES_MAIN_DATABASE="minihr"
 # Choose OPENAI, COHERE, or GEMINI for either backend.
 GENERATION_BACKEND="OPENAI"
 EMBEDDING_BACKEND="OPENAI"
-
 OPENAI_API_KEY="sk-your-openai-key"
 OPENAI_API_URL="https://openrouter.ai/api/v1"
 COHERE_API_KEY="your-cohere-key"
 GEMINI_API_KEY="your-gemini-key"
+NVIDIA_API_KEY="your-nvidia-key"
 
 GENERATION_MODEL_ID_LITERAL=["gpt-4o-mini", "gpt-4o", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]
 GENERATION_MODEL_ID="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"

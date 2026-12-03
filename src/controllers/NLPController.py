@@ -5,11 +5,13 @@
 import asyncio
 import json
 import logging
+import re
 
 from .BaseController import BaseController
 from models.db_schemes import Project, DataChunk, RetrievedDocument
 from models.RagModels import Citation, RagAnswer
 from stores.llm.LLMEnums import DocumentTypeEnum
+from stores.llm.templates.template_parser import TemplateParser
 
 
 # ======================================================
@@ -23,6 +25,7 @@ from stores.llm.LLMEnums import DocumentTypeEnum
 #   - index_into_vector_db — embed chunks and insert them into the vector store
 #   - search_vector_db_collection — run vector similarity search for a query
 #   - _build_citation — build a citation object from a retrieved chunk
+#   - _detect_language — detect the prompt locale from the question text
 #   - _refusal — return the standard low-confidence refusal
 #   - answer_rag_question — retrieve evidence and generate a cited answer
 # ======================================================
@@ -167,9 +170,15 @@ class NLPController(BaseController):
             quote=document.text[: self.QUOTE_MAX_CHARS],
         )
 
-    def _refusal(self) -> RagAnswer:
+    @staticmethod
+    def _detect_language(query: str) -> str:
+        """Select the prompt locale from the question, not retrieved documents."""
+        return "ar" if re.search(r"[\u0600-\u06FF]", query) else "en"
+
+    def _refusal(self, template_parser: TemplateParser = None) -> RagAnswer:
+        parser = template_parser or self.template_parser
         return RagAnswer(
-            answer=self.template_parser.get("rag", "refusal_message"),
+            answer=parser.get("rag", "refusal_message"),
             citations=[],
             low_confidence=True,
         )
@@ -187,6 +196,13 @@ class NLPController(BaseController):
         if not generation_id:
             return self._upstream_error("missing_generation_id")
 
+        # Build a request-local parser so concurrent questions in different
+        # languages cannot change each other's prompt locale.
+        request_parser = TemplateParser(
+            language=self._detect_language(query),
+            default_language=self.template_parser.default_language,
+        )
+
         # step1: retrieve related documents
         retrieved_documents = await self.search_vector_db_collection(
                 project=project,
@@ -199,7 +215,7 @@ class NLPController(BaseController):
             return self._upstream_error("embedding_failed")
 
         if not retrieved_documents:
-            return self._refusal()
+            return self._refusal(request_parser)
 
         # step2: refuse when no retrieval clears the confidence threshold
         threshold = self.app_settings.MIN_RETRIEVAL_SCORE
@@ -221,20 +237,20 @@ class NLPController(BaseController):
         relevant_documents = unique_documents
 
         if not relevant_documents:
-            return self._refusal()
+            return self._refusal(request_parser)
 
         # step3: construct the LLM prompt from the relevant documents
-        system_prompt = self.template_parser.get("rag", "system_prompt")
+        system_prompt = request_parser.get("rag", "system_prompt")
 
         documents_prompts = "\n".join([
-            self.template_parser.get("rag", "document_prompt", {
+            request_parser.get("rag", "document_prompt", {
                     "doc_num": idx + 1,
                     "chunk_text": self.generation_client.process_text(doc.text),
             })
             for idx, doc in enumerate(relevant_documents)
         ])
 
-        footer_prompt = self.template_parser.get("rag", "footer_prompt", {
+        footer_prompt = request_parser.get("rag", "footer_prompt", {
             "query": query
         })
 
