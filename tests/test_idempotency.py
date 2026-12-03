@@ -93,6 +93,7 @@ async def test_claim_skips_when_existing_task_succeeded():
     assert result is existing
     assert result.result == {"inserted_chunks": 7}
     assert session.rollbacks == 0
+    assert session.commits == 0
 
 
 @pytest.mark.asyncio
@@ -105,6 +106,7 @@ async def test_claim_skips_when_existing_task_is_recent():
     assert claimed is False
     assert result is existing
     assert session.rollbacks == 0
+    assert session.commits == 0
 
 
 @pytest.mark.asyncio
@@ -135,6 +137,23 @@ async def test_claim_takes_over_stale_task():
     assert result is claimed_record
 
 
+
+@pytest.mark.asyncio
+async def test_claim_takes_over_stale_naive_datetime():
+    stale = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=700)
+    existing = _Record("STARTED", started_at=stale)
+    claimed_record = _Record("PENDING", execution_id=2)
+    session = _Session([_Result(None), _Result(existing), _Result(claimed_record)])
+
+    result, claimed = await _manager(session).claim_task(
+        TASK_NAME, TASK_ARGS, task_time_limit=600
+    )
+
+    assert claimed is True
+    assert result is claimed_record
+    assert session.commits == 1
+
+
 @pytest.mark.asyncio
 async def test_claim_loses_retry_race_to_another_worker():
     existing = _Record("FAILURE", started_at=_now() - timedelta(seconds=10))
@@ -145,6 +164,7 @@ async def test_claim_loses_retry_race_to_another_worker():
 
     assert claimed is False
     assert result is existing
+    assert session.commits == 0
 
 
 def test_args_hash_is_stable_and_argument_sensitive():
