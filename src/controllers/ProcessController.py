@@ -48,8 +48,20 @@ class ProcessController(BaseController):
         return os.path.splitext(file_id)[-1].lower()
 
     def get_file_content(self, file_id: str):
+        if (
+            not file_id
+            or os.path.basename(file_id) != file_id
+            or "\\" in file_id
+            or file_id in (".", "..")
+        ):
+            return None
+
+        project_root = os.path.realpath(self.project_path)
+        file_path = os.path.realpath(os.path.join(project_root, file_id))
+        if os.path.commonpath([project_root, file_path]) != project_root:
+            return None
+
         file_ext = self.get_file_extension(file_id=file_id)
-        file_path = os.path.join(self.project_path, file_id)
 
         if not os.path.exists(file_path):
             return None

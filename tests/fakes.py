@@ -17,14 +17,14 @@ class FakeGeneration:
     def construct_prompt(self, prompt, role):
         return {"role": role, "content": prompt}
 
-    def generate_text(self, prompt, chat_history=None):
+    async def generate_text(self, prompt, chat_history=None):
         return self.answer
 
 
 class FakeEmbedding:
     embedding_size = 1024
 
-    def embed_text(self, text, document_type=None):
+    async def embed_text(self, text, document_type=None):
         return [[0.1] * self.embedding_size]
 
 
@@ -33,9 +33,21 @@ class FakeVectorDB:
 
     def __init__(self, documents):
         self.documents = documents
+        self.search_calls = []
 
-    async def search_by_vector(self, collection_name, vector, limit):
+    async def search_by_vector(self, collection_name, vector, limit, generation_id=None):
+        self.search_calls.append(
+            {
+                "collection_name": collection_name,
+                "vector": vector,
+                "limit": limit,
+                "generation_id": generation_id,
+            }
+        )
         return self.documents[:limit]
+    
+    async def delete_generation_vectors(self, collection_name: str, generation_id):
+        return 0
 
 
 class FakeProject:
@@ -49,3 +61,4 @@ def document(text, score, chunk_id=1, metadata=None):
         chunk_id=chunk_id,
         metadata=metadata or {},
     )
+

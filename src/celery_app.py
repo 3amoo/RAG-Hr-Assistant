@@ -10,6 +10,7 @@ from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
 from stores.llm.templates.template_parser import TemplateParser
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.engine import URL
 
 
 # ======================================================
@@ -23,7 +24,14 @@ settings = get_settings()
 async def get_setup_utils():
     settings = get_settings()
 
-    postgres_conn = f"postgresql+asyncpg://{settings.POSTGRES_USERNAME}:{settings.POSTGRES_PASSWORD}@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_MAIN_DATABASE}"
+    postgres_conn = URL.create(
+        drivername="postgresql+asyncpg",
+        username=settings.POSTGRES_USERNAME,
+        password=settings.POSTGRES_PASSWORD,
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        database=settings.POSTGRES_MAIN_DATABASE,
+    ).render_as_string(hide_password=False)
 
     db_engine = create_async_engine(postgres_conn)
     db_client = sessionmaker(

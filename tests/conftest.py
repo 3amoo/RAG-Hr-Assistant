@@ -34,6 +34,9 @@ os.environ.update(
     }
 )
 
-from helpers.config import get_settings  # noqa: E402
+from helpers.config import Settings, get_settings  # noqa: E402
 
+# Settings uses env_file=".env" (helpers/config.py:20). When pytest is run
+# from src/, that file would override the values injected above.
+Settings.model_config["env_file"] = None
 get_settings.cache_clear()

@@ -28,7 +28,20 @@ logger = logging.getLogger(__name__)
     autoretry_for=(Exception,),
     retry_kwargs={"max_retries": 3, "countdown": 60},
 )
-def push_after_process_task(self, prev_task_result):
+def push_after_process_task(self, prev_task_result, run_id: str = None, generation_id: str = None):
+    # A duplicate/claimed processing task may finish with no result. That is a
+    # normal skip, not malformed output: retrying it cannot change the outcome.
+    if prev_task_result is None:
+        logger.warning(
+            "Skipping indexing because the process task returned no result (run_id=%s)",
+            run_id,
+        )
+        return {
+            "skipped": True,
+            "reason": "process task returned no result",
+            "run_id": run_id,
+        }
+
     if not isinstance(prev_task_result, dict):
         raise ValueError(
             "push_after_process_task expects the result of "
@@ -41,11 +54,19 @@ def push_after_process_task(self, prev_task_result):
     if project_id is None:
         raise ValueError("process_project_files result is missing project_id")
 
-    task_results = asyncio.run(_index_data_content(self, project_id, do_reset))
+    task_results = asyncio.run(
+        _index_data_content(
+            self, project_id, do_reset,
+            run_id=run_id,
+            generation_id=generation_id,
+        )
+    )
 
     return {
         "project_id": project_id,
         "do_reset": do_reset,
+        "run_id": run_id,
+        "generation_id": generation_id,
         "task_results": task_results,
     }
 
@@ -57,12 +78,13 @@ def push_after_process_task(self, prev_task_result):
     retry_kwargs={"max_retries": 3, "countdown": 60},
 )
 def process_and_push_workflow(self, project_id: int, file_id: str,
-                              chunk_size: int, overlap_size: int, do_reset: int):
+                              chunk_size: int, overlap_size: int, do_reset: int,
+                              run_id: str = None, generation_id: str = None):
     workflow = chain(
         process_project_files.s(
             project_id, file_id, chunk_size, overlap_size, do_reset
         ),
-        push_after_process_task.s(),
+        push_after_process_task.s(run_id=run_id, generation_id=generation_id),
     )
 
     result = workflow.apply_async()
@@ -70,6 +92,8 @@ def process_and_push_workflow(self, project_id: int, file_id: str,
     return {
         "signal": "WORKFLOW_STARTED",
         "workflow_id": result.id,
+        "run_id": run_id,
+        "generation_id": generation_id,
         "tasks": [
             "tasks.file_processing.process_project_files",
             "tasks.data_indexing.index_data_content",

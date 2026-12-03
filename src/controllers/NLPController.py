@@ -2,12 +2,14 @@
 # Import Libs
 # ======================================================
 
+import asyncio
+import json
+import logging
+
 from .BaseController import BaseController
 from models.db_schemes import Project, DataChunk, RetrievedDocument
 from models.RagModels import Citation, RagAnswer
 from stores.llm.LLMEnums import DocumentTypeEnum
-from typing import List
-import json
 
 
 # ======================================================
@@ -35,6 +37,16 @@ class NLPController(BaseController):
         self.generation_client = generation_client
         self.embedding_client = embedding_client
         self.template_parser = template_parser
+        self.logger = logging.getLogger(__name__)
+
+    async def _call_with_timeout(self, awaitable):
+        """Bound a single upstream LLM call and report a timeout as no result."""
+        timeout = self.app_settings.LLM_REQUEST_TIMEOUT_SECONDS
+        try:
+            return await asyncio.wait_for(awaitable, timeout=timeout)
+        except asyncio.TimeoutError:
+            self.logger.warning("LLM request timed out after %.1fs", timeout)
+            return None
 
     def create_collection_name(self, project_id: str):
         return f"vectors_{self.vectordb_client.default_vector_size}_{project_id}".strip()
@@ -42,27 +54,44 @@ class NLPController(BaseController):
     async def reset_vector_db_collection(self, project: Project):
         collection_name = self.create_collection_name(project_id=project.project_id)
         return await self.vectordb_client.delete_collection(collection_name=collection_name)
-    
-    async def get_vector_db_collection_info(self, project: Project):
-        collection_name = self.create_collection_name(project_id=project.project_id)
-        collection_info = await self.vectordb_client.get_collection_info(collection_name=collection_name)
 
+
+
+    async def get_vector_db_collection_info(self, project: Project, generation_id=None):
+        if not generation_id:
+            return None
+        collection_name = self.create_collection_name(project_id=project.project_id)
+        collection_info = await self.vectordb_client.get_collection_info(
+            collection_name=collection_name,
+            generation_id=generation_id,
+        )
         return json.loads(
             json.dumps(collection_info, default=lambda x: x.__dict__)
         )
-    
-    async def index_into_vector_db(self, project: Project, chunks: List[DataChunk],
-                                   chunks_ids: List[int], 
-                                   do_reset: bool = False):
+
+
+
+
+    async def index_into_vector_db(self, project: Project, chunks: list[DataChunk],
+                            chunks_ids: list[int],
+                            do_reset: bool = False,
+                            generation_id=None):
         
+        if not generation_id:
+            return False
+
         # step1: get collection name
         collection_name = self.create_collection_name(project_id=project.project_id)
 
         # step2: manage items
         texts = [ c.chunk_text for c in chunks ]
         metadata = [ c.chunk_metadata for c in  chunks]
-        vectors = self.embedding_client.embed_text(text=texts, 
-                                                  document_type=DocumentTypeEnum.DOCUMENT.value)
+        vectors = await self._call_with_timeout(
+            self.embedding_client.embed_text(
+                text=texts,
+                document_type=DocumentTypeEnum.DOCUMENT.value,
+            )
+        )
 
         if not vectors:
             return False
@@ -81,40 +110,48 @@ class NLPController(BaseController):
             metadata=metadata,
             vectors=vectors,
             record_ids=chunks_ids,
+            generation_id=generation_id,
         )
-
         return bool(inserted)
 
-    async def search_vector_db_collection(self, project: Project, text: str, limit: int = 10):
+
+    async def search_vector_db_collection(self, project: Project, text: str,
+                                          limit: int = 10, generation_id=None):
+
+        if not generation_id:
+            return None
 
         # step1: get collection name
         query_vector = None
         collection_name = self.create_collection_name(project_id=project.project_id)
 
         # step2: get text embedding vector
-        vectors = self.embedding_client.embed_text(text=text, 
-                                                 document_type=DocumentTypeEnum.QUERY.value)
+        vectors = await self._call_with_timeout(
+            self.embedding_client.embed_text(
+                text=text,
+                document_type=DocumentTypeEnum.QUERY.value,
+            )
+        )
 
         if not vectors or len(vectors) == 0:
-            return False
-        
+            return None
+
         if isinstance(vectors, list) and len(vectors) > 0:
             query_vector = vectors[0]
 
         if not query_vector:
-            return False    
+            return None
 
+        
         # step3: do semantic search
         results = await self.vectordb_client.search_by_vector(
             collection_name=collection_name,
             vector=query_vector,
-            limit=limit
+            limit=limit,
+            generation_id=generation_id,
         )
 
-        if not results:
-            return False
-
-        return results
+        return results or []
     
     QUOTE_MAX_CHARS = 240
 
@@ -137,13 +174,29 @@ class NLPController(BaseController):
             low_confidence=True,
         )
 
-    async def answer_rag_question(self, project: Project, query: str, limit: int = 10):
+    def _upstream_error(self, message: str) -> RagAnswer:
+        return RagAnswer(
+            answer="",
+            citations=[],
+            low_confidence=False,
+            upstream_error=message,
+        )
+
+    async def answer_rag_question(self, project: Project, query: str, limit: int = 10, generation_id=None):
+        
+        if not generation_id:
+            return self._upstream_error("missing_generation_id")
+
         # step1: retrieve related documents
         retrieved_documents = await self.search_vector_db_collection(
-            project=project,
-            text=query,
-            limit=limit,
-        )
+                project=project,
+                text=query,
+                limit=limit,
+                generation_id=generation_id,
+            )
+
+        if retrieved_documents is None:
+            return self._upstream_error("embedding_failed")
 
         if not retrieved_documents:
             return self._refusal()
@@ -160,9 +213,10 @@ class NLPController(BaseController):
         seen_chunk_ids = set()
         unique_documents = []
         for doc in relevant_documents:
-            if doc.chunk_id in seen_chunk_ids:
-                continue
-            seen_chunk_ids.add(doc.chunk_id)
+            if doc.chunk_id is not None:
+                if doc.chunk_id in seen_chunk_ids:
+                    continue
+                seen_chunk_ids.add(doc.chunk_id)
             unique_documents.append(doc)
         relevant_documents = unique_documents
 
@@ -193,13 +247,15 @@ class NLPController(BaseController):
 
         full_prompt = "\n\n".join([ documents_prompts, footer_prompt ])
 
-        answer = self.generation_client.generate_text(
-            prompt=full_prompt,
-            chat_history=chat_history
+        answer = await self._call_with_timeout(
+            self.generation_client.generate_text(
+                prompt=full_prompt,
+                chat_history=chat_history
+            )
         )
 
         if not answer:
-            return self._refusal()
+            return self._upstream_error("generation_failed")
 
         return RagAnswer(
             answer=answer,
@@ -207,3 +263,11 @@ class NLPController(BaseController):
             low_confidence=False,
         )
 
+
+
+    async def delete_generation_vectors(self, project: Project, generation_id):
+        collection_name = self.create_collection_name(project_id=project.project_id)
+        return await self.vectordb_client.delete_generation_vectors(
+            collection_name=collection_name,
+            generation_id=generation_id,
+        )       

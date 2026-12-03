@@ -30,7 +30,8 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
 
         # Record metrics after request is processed
         duration = time.time() - start_time
-        endpoint = request.url.path
+        route = request.scope.get("route")
+        endpoint = getattr(route, "path", None) or "__unmatched__"
 
         REQUEST_LATENCY.labels(method=request.method, endpoint=endpoint).observe(duration)
         REQUEST_COUNT.labels(method=request.method, endpoint=endpoint, status=response.status_code).inc()

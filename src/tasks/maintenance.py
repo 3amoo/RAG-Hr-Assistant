@@ -50,14 +50,18 @@ async def _clean_celery_executions_table(task_instance):
 
         return {"deleted": deleted}
 
-    except Exception as e:
-        logger.error("Task failed: %s", str(e))
+    except Exception:
+        logger.exception("Task failed")
         raise
     finally:
         try:
             if db_engine:
                 await db_engine.dispose()
+        except Exception:
+            logger.exception("Failed to dispose database engine during cleanup")
+
+        try:
             if vectordb_client:
                 await vectordb_client.disconnect()
-        except Exception as e:
-            logger.error("Task failed while cleaning: %s", str(e))
+        except Exception:
+            logger.exception("Failed to disconnect vector DB client during cleanup")

@@ -137,9 +137,10 @@ class IdempotencyManager:
                 .returning(CeleryTaskExecution)
             )
             claimed = (await session.execute(update_stmt)).scalar_one_or_none()
-            await session.commit()
             if claimed is None:
+                # Another worker won the guarded UPDATE; nothing to commit.
                 return existing, False
+            await session.commit()
             return claimed, True
 
     async def update_task_status(self, execution_id: int, status: str,
