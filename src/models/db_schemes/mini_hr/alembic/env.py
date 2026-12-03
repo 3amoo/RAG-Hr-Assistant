@@ -33,6 +33,13 @@ load_dotenv(APP_DIR / ".env")
 from helpers.config import get_settings  # noqa: E402
 from models.db_schemes.mini_hr.schemes import SQLAlchemyBase  # noqa: E402
 
+try:
+    from models.db_schemes.mini_hr.alembic.version_num_guard import (
+        ensure_version_num_capacity,
+    )
+except ImportError:  # pragma: no cover - fallback when loaded as top-level script
+    from version_num_guard import ensure_version_num_capacity  # type: ignore
+
 config = context.config
 
 if config.config_file_name is not None:
@@ -67,6 +74,8 @@ def run_migrations_offline() -> None:
         compare_type=True,
     )
 
+    ensure_version_num_capacity(context.get_context())
+
     with context.begin_transaction():
         context.run_migrations()
 
@@ -85,6 +94,8 @@ def run_migrations_online() -> None:
             target_metadata=target_metadata,
             compare_type=True,
         )
+
+        ensure_version_num_capacity(context.get_context())
 
         with context.begin_transaction():
             context.run_migrations()
