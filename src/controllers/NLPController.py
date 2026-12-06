@@ -32,7 +32,7 @@ from stores.llm.templates.template_parser import TemplateParser
 
 class NLPController(BaseController):
 
-    def __init__(self, vectordb_client, generation_client, 
+    def __init__(self, vectordb_client, generation_client,
                  embedding_client, template_parser):
         super().__init__()
 
@@ -53,7 +53,7 @@ class NLPController(BaseController):
 
     def create_collection_name(self, project_id: str):
         return f"vectors_{self.vectordb_client.default_vector_size}_{project_id}".strip()
-    
+
     async def reset_vector_db_collection(self, project: Project):
         collection_name = self.create_collection_name(project_id=project.project_id)
         return await self.vectordb_client.delete_collection(collection_name=collection_name)
@@ -79,7 +79,7 @@ class NLPController(BaseController):
                             chunks_ids: list[int],
                             do_reset: bool = False,
                             generation_id=None):
-        
+
         if not generation_id:
             return False
 
@@ -118,10 +118,18 @@ class NLPController(BaseController):
         return bool(inserted)
 
 
-    async def search_vector_db_collection(self, project: Project, text: str,
-                                          limit: int = 10, generation_id=None):
+    async def search_vector_db_collection(
+        self,
+        project: Project,
+        text: str,
+        limit: int = 10,
+        generation_id=None,
+        department_id: int | None = None,
+    ):
 
         if not generation_id:
+            return None
+        if department_id is None:
             return None
 
         # step1: get collection name
@@ -145,18 +153,39 @@ class NLPController(BaseController):
         if not query_vector:
             return None
 
-        
-        # step3: do semantic search
         results = await self.vectordb_client.search_by_vector(
             collection_name=collection_name,
             vector=query_vector,
             limit=limit,
             generation_id=generation_id,
+            project_id=project.project_id,
+            department_id=department_id,
         )
 
         return results or []
-    
+
     QUOTE_MAX_CHARS = 240
+
+    FOLLOW_UP_PATTERNS = re.compile(
+        r"\b(it|they|them|this|that|these|those|its|their|what about|and for|"
+        r"does it|do they|how about|same for|what if)\b",
+        re.IGNORECASE,
+    )
+
+    ARABIC_FOLLOW_UP_MARKERS = (
+        "وماذا عن",
+        "وماذا لو",
+        "وهل",
+        "هل يزيد",
+        "هل تتغير",
+        "له",
+        "لها",
+        "ذلك",
+        "هذا",
+        "هذه",
+        "نفس الشيء",
+        "وبالنسبة",
+    )
 
     def _build_citation(self, document: RetrievedDocument) -> Citation:
         metadata = document.metadata or {}
@@ -175,26 +204,97 @@ class NLPController(BaseController):
         """Select the prompt locale from the question, not retrieved documents."""
         return "ar" if re.search(r"[\u0600-\u06FF]", query) else "en"
 
-    def _refusal(self, template_parser: TemplateParser = None) -> RagAnswer:
+    def _refusal(
+        self,
+        template_parser: TemplateParser = None,
+        reason: str = "insufficient_evidence",
+    ) -> RagAnswer:
         parser = template_parser or self.template_parser
         return RagAnswer(
             answer=parser.get("rag", "refusal_message"),
             citations=[],
             low_confidence=True,
+            confidence_reason=reason,
         )
 
     def _upstream_error(self, message: str) -> RagAnswer:
         return RagAnswer(
             answer="",
             citations=[],
-            low_confidence=False,
+            low_confidence=None,
+            confidence_reason=None,
             upstream_error=message,
         )
 
-    async def answer_rag_question(self, project: Project, query: str, limit: int = 10, generation_id=None):
-        
+    def _needs_query_rewrite(self, query: str, history: list[dict] | None) -> bool:
+        if not history:
+            return False
+        if self.FOLLOW_UP_PATTERNS.search(query):
+            return True
+        normalized = query.strip()
+        return any(marker in normalized for marker in self.ARABIC_FOLLOW_UP_MARKERS)
+
+    async def _rewrite_follow_up_query(
+        self,
+        query: str,
+        history: list[dict] | None,
+    ) -> str:
+        if not self._needs_query_rewrite(query, history):
+            return query
+
+        recent = (history or [])[-6:]
+        conversation_text = "\n".join(
+            f"{item.get('role', 'user')}: {str(item.get('content', ''))[:700]}"
+            for item in recent
+            if str(item.get("content", "")).strip()
+        )
+
+        prompt = "\n".join([
+            "Rewrite the current follow-up as one standalone search question.",
+            "Use the conversation only to resolve references such as it, they, this, or that.",
+            "Do not answer the question.",
+            "Do not add facts that are not present in the conversation.",
+            "Return only the rewritten question, with no label or explanation.",
+            "",
+            "## Recent conversation",
+            conversation_text,
+            "",
+            "## Current question",
+            query,
+        ])
+
+        response = await self._call_with_timeout(
+            self.generation_client.generate_text(
+                prompt=prompt,
+                chat_history=[],
+            )
+        )
+
+        if response is None or response.truncated or not response.text.strip():
+            self.logger.warning("Follow-up query rewrite failed; using original question")
+            return query
+
+        rewritten = response.text.strip().strip('"')
+        if len(rewritten) > 1000 or "\n" in rewritten:
+            self.logger.warning("Follow-up rewrite was not a single short question")
+            return query
+
+        return rewritten
+
+    async def answer_rag_question(
+        self,
+        project: Project,
+        query: str,
+        limit: int = 10,
+        generation_id=None,
+        department_id: int | None = None,
+        conversation_history: list[dict] | None = None,
+    ):
+
         if not generation_id:
             return self._upstream_error("missing_generation_id")
+        if department_id is None:
+            return self._upstream_error("missing_department_id")
 
         # Build a request-local parser so concurrent questions in different
         # languages cannot change each other's prompt locale.
@@ -203,12 +303,18 @@ class NLPController(BaseController):
             default_language=self.template_parser.default_language,
         )
 
+        retrieval_query = await self._rewrite_follow_up_query(
+            query=query,
+            history=conversation_history,
+        )
+
         # step1: retrieve related documents
         retrieved_documents = await self.search_vector_db_collection(
                 project=project,
-                text=query,
+                text=retrieval_query,
                 limit=limit,
                 generation_id=generation_id,
+                department_id=department_id,
             )
 
         if retrieved_documents is None:
@@ -217,43 +323,40 @@ class NLPController(BaseController):
         if not retrieved_documents:
             return self._refusal(request_parser)
 
-        # step2: refuse when no retrieval clears the confidence threshold
+        # Only documents above the configured threshold may enter the prompt.
         threshold = self.app_settings.MIN_RETRIEVAL_SCORE
         relevant_documents = [
-            doc for doc in retrieved_documents if float(doc.score) >= threshold
+            doc for doc in retrieved_documents
+            if doc.chunk_id is not None and float(doc.score) >= threshold
         ]
 
-        # Repeated index entries can surface the same chunk several times.
-        # Keep the first (highest-scoring) hit per chunk so the limited prompt
-        # budget spans more distinct evidence.
-        seen_chunk_ids = set()
+        # Keep the first (highest-scoring) copy of each chunk.
         unique_documents = []
-        for doc in relevant_documents:
-            if doc.chunk_id is not None:
-                if doc.chunk_id in seen_chunk_ids:
-                    continue
-                seen_chunk_ids.add(doc.chunk_id)
-            unique_documents.append(doc)
+        seen_chunk_ids = set()
+        for document in relevant_documents:
+            if document.chunk_id in seen_chunk_ids:
+                continue
+            seen_chunk_ids.add(document.chunk_id)
+            unique_documents.append(document)
         relevant_documents = unique_documents
 
         if not relevant_documents:
-            return self._refusal(request_parser)
+            return self._refusal(request_parser, reason="retrieval_below_threshold")
 
-        # step3: construct the LLM prompt from the relevant documents
         system_prompt = request_parser.get("rag", "system_prompt")
-
-        documents_prompts = "\n".join([
-            request_parser.get("rag", "document_prompt", {
-                    "doc_num": idx + 1,
-                    "chunk_text": self.generation_client.process_text(doc.text),
-            })
-            for idx, doc in enumerate(relevant_documents)
-        ])
-
-        footer_prompt = request_parser.get("rag", "footer_prompt", {
-            "query": query
-        })
-
+        documents_prompts = "\n".join(
+            request_parser.get(
+                "rag",
+                "document_prompt",
+                {
+                    "doc_num": index + 1,
+                    "chunk_id": document.chunk_id,
+                    "chunk_text": self.generation_client.process_text(document.text),
+                },
+            )
+            for index, document in enumerate(relevant_documents)
+        )
+        footer_prompt = request_parser.get("rag", "footer_prompt", {"query": query})
         chat_history = [
             self.generation_client.construct_prompt(
                 prompt=system_prompt,
@@ -261,22 +364,47 @@ class NLPController(BaseController):
             )
         ]
 
-        full_prompt = "\n\n".join([ documents_prompts, footer_prompt ])
 
-        answer = await self._call_with_timeout(
+        for message in (conversation_history or [])[-6:]:
+            role = message.get("role")
+            if role not in ("user", "assistant"):
+                continue
+            content = str(message.get("content", ""))[:1000]
+            if content:
+                chat_history.append(
+                    self.generation_client.construct_prompt(
+                        prompt=content,
+                        role=role,
+                    )
+                )
+
+        full_prompt = "\n\n".join([documents_prompts, footer_prompt])
+
+        generation_result = await self._call_with_timeout(
             self.generation_client.generate_text(
                 prompt=full_prompt,
-                chat_history=chat_history
+                chat_history=chat_history,
             )
         )
 
-        if not answer:
+        if generation_result is None:
             return self._upstream_error("generation_failed")
+        if generation_result.truncated:
+            return self._refusal(request_parser, reason="generation_truncated")
+
+        answer_text, selected_documents, parse_error = self._parse_grounded_response(
+            generation_result.text,
+            relevant_documents,
+        )
+        if parse_error:
+            self.logger.warning("Refusing invalid generated response: %s", parse_error)
+            return self._refusal(request_parser, reason=parse_error)
 
         return RagAnswer(
-            answer=answer,
-            citations=[self._build_citation(doc) for doc in relevant_documents],
+            answer=answer_text,
+            citations=[self._build_citation(doc) for doc in selected_documents],
             low_confidence=False,
+            confidence_reason="retrieval_threshold_and_citation_ids_valid",
         )
 
 
@@ -286,4 +414,53 @@ class NLPController(BaseController):
         return await self.vectordb_client.delete_generation_vectors(
             collection_name=collection_name,
             generation_id=generation_id,
-        )       
+        )
+
+    @staticmethod
+    def _parse_grounded_response(raw_text: str, documents: list[RetrievedDocument]):
+        """Return (answer, selected_documents, error_reason).
+
+        A returned ID must be an integer and must belong to the retrieved prompt
+        context. Any unknown ID rejects the response instead of silently accepting
+        a partly invalid citation list.
+        """
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            return None, [], "empty_generation"
+
+        try:
+            payload = json.loads(raw_text)
+        except (json.JSONDecodeError, TypeError):
+            return None, [], "invalid_json"
+
+        if not isinstance(payload, dict):
+            return None, [], "invalid_json_object"
+
+        answer_text = payload.get("answer")
+        requested_ids = payload.get("citation_chunk_ids")
+
+        if not isinstance(answer_text, str) or not answer_text.strip():
+            return None, [], "empty_answer"
+        if not isinstance(requested_ids, list) or not requested_ids:
+            return None, [], "no_selected_citations"
+
+        retrieved_by_id = {
+            doc.chunk_id: doc
+            for doc in documents
+            if isinstance(doc.chunk_id, int) and not isinstance(doc.chunk_id, bool)
+        }
+
+        selected = []
+        seen_ids = set()
+        for chunk_id in requested_ids:
+            if isinstance(chunk_id, bool) or not isinstance(chunk_id, int):
+                return None, [], "invalid_citation_id_type"
+            if chunk_id not in retrieved_by_id:
+                return None, [], "citation_id_not_in_retrieved_context"
+            if chunk_id not in seen_ids:
+                selected.append(retrieved_by_id[chunk_id])
+                seen_ids.add(chunk_id)
+
+        if not selected:
+            return None, [], "no_selected_citations"
+
+        return answer_text.strip(), selected, None

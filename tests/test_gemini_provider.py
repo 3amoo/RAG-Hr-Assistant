@@ -56,7 +56,9 @@ async def test_generate_text_uses_gemini_roles_and_system_instruction(monkeypatc
         temperature=0.0,
     )
 
-    assert answer == "grounded answer"
+    assert answer is not None
+    assert answer.text == "grounded answer"
+    assert answer.truncated is False
     call = provider.client.models.generate_calls[0]
     assert call["model"] == "gemini-2.5-flash"
     assert [content.role for content in call["contents"]] == ["model", "user"]

@@ -15,6 +15,10 @@ import uuid
 from models.ProjectIndexGenerationModel import ProjectIndexGenerationModel
 from models.ProjectIndexRunModel import ProjectIndexRunModel
 from datetime import datetime, timezone
+from models.DepartmentModel import DepartmentModel
+from models.ConversationModel import ConversationModel
+from models.DepartmentModel import DepartmentModel
+from routes.schemes.nlp import AnswerRequest, PushRequest, SearchRequest
 
 # ======================================================
 # Func.
@@ -149,12 +153,21 @@ async def search_index(request: Request, project_id: int, search_request: Search
             content={"signal": ResponseSignal.NO_ACTIVE_INDEX_GENERATION.value},
         )
 
-    
+    department_model = await DepartmentModel.create_instance(
+        db_client=request.app.db_client
+    )
+    if not await department_model.is_department_assignable(search_request.department_id):
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": "The selected department is missing or inactive."},
+        )
+
     results = await nlp_controller.search_vector_db_collection(
         project=project,
         text=search_request.text,
         limit=search_request.limit,
         generation_id=str(active_generation_id),
+        department_id=search_request.department_id,
     )
 
     if results is None:
@@ -177,22 +190,27 @@ async def search_index(request: Request, project_id: int, search_request: Search
     )
 
 @nlp_router.post("/index/answer/{project_id}")
-async def answer_rag(request: Request, project_id: int, search_request: SearchRequest):
-    
+async def answer_rag(
+    request: Request,
+    project_id: int,
+    search_request: AnswerRequest,
+):
     project_model = await ProjectModel.create_instance(
         db_client=request.app.db_client
     )
+    project = await project_model.get_project_or_create_one(project_id=project_id)
 
-    project = await project_model.get_project_or_create_one(
-        project_id=project_id
+    department_model = await DepartmentModel.create_instance(
+        db_client=request.app.db_client
     )
+    if not await department_model.is_department_assignable(
+        search_request.department_id
+    ):
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": "The selected department is missing or inactive."},
+        )
 
-    nlp_controller = NLPController(
-        vectordb_client=request.app.vectordb_client,
-        generation_client=request.app.generation_client,
-        embedding_client=request.app.embedding_client,
-        template_parser=request.app.template_parser,
-    )
     active_generation_id = project.active_generation_id
     if not active_generation_id:
         return JSONResponse(
@@ -200,11 +218,52 @@ async def answer_rag(request: Request, project_id: int, search_request: SearchRe
             content={"signal": ResponseSignal.NO_ACTIVE_INDEX_GENERATION.value},
         )
 
+    conversation_model = await ConversationModel.create_instance(
+        db_client=request.app.db_client
+    )
+
+    conversation = None
+    history = []
+    if search_request.conversation_id is None:
+        # Defer creation until a completed turn is ready to save so an upstream
+        # failure on the first request does not leave an empty conversation.
+        history = []
+    else:
+        conversation = await conversation_model.get_conversation(
+            conversation_id=search_request.conversation_id,
+            project_id=project.project_id,
+        )
+        if conversation is None:
+            return JSONResponse(
+                status_code=status.HTTP_404_NOT_FOUND,
+                content={"detail": "Conversation not found for this project."},
+            )
+        if conversation.department_id != search_request.department_id:
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": "A conversation cannot change department. Start a new conversation."
+                },
+            )
+        history = await conversation_model.get_recent_messages(
+            conversation_id=conversation.conversation_id,
+            limit=8,
+        )
+
+    nlp_controller = NLPController(
+        vectordb_client=request.app.vectordb_client,
+        generation_client=request.app.generation_client,
+        embedding_client=request.app.embedding_client,
+        template_parser=request.app.template_parser,
+    )
+
     result = await nlp_controller.answer_rag_question(
         project=project,
         query=search_request.text,
         limit=search_request.limit,
         generation_id=str(active_generation_id),
+        department_id=search_request.department_id,
+        conversation_history=history,
     )
 
     if result.upstream_error:
@@ -212,11 +271,29 @@ async def answer_rag(request: Request, project_id: int, search_request: SearchRe
             status_code=status.HTTP_502_BAD_GATEWAY,
             content={
                 "signal": ResponseSignal.RAG_ANSWER_ERROR.value,
-                "answer": result.answer,
+                "answer": "",
                 "citations": [],
-                "low_confidence": False,
+                "low_confidence": None,
                 "upstream_error": result.upstream_error,
+                "conversation_id": (
+                    str(conversation.conversation_id) if conversation is not None else None
+                ),
             },
+        )
+
+    # Save completed answers and refusals. Do not save upstream failures.
+    if conversation is None:
+        conversation = await conversation_model.create_conversation_with_turn(
+            project_id=project.project_id,
+            department_id=search_request.department_id,
+            user_text=search_request.text,
+            assistant_text=result.answer,
+        )
+    else:
+        await conversation_model.append_turn(
+            conversation_id=conversation.conversation_id,
+            user_text=search_request.text,
+            assistant_text=result.answer,
         )
 
     signal = (
@@ -229,8 +306,10 @@ async def answer_rag(request: Request, project_id: int, search_request: SearchRe
         content={
             "signal": signal,
             "answer": result.answer,
-            "citations": [citation.model_dump() for citation in result.citations],
+            "citations": [item.model_dump() for item in result.citations],
             "low_confidence": result.low_confidence,
-            "upstream_error": result.upstream_error,
+            "confidence_reason": result.confidence_reason,
+            "upstream_error": None,
+            "conversation_id": str(conversation.conversation_id),
         }
     )

@@ -29,6 +29,7 @@ class LLMInterface(ABC):
     @abstractmethod
     async def generate_text(self, prompt: str, chat_history: list = None,
                             max_output_tokens: int = None, temperature: float = None):
+        """Generate text and return a GenerationResult or None on failure."""
         pass
 
     @abstractmethod

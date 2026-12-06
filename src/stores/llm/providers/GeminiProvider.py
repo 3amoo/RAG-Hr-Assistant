@@ -10,6 +10,7 @@ from google.genai import types
 
 from ..LLMInterface import LLMInterface
 from ..LLMEnums import DocumentTypeEnum, GeminiEnums
+from ..LLMModels import GenerationResult, normalize_finish_reason, is_truncated_finish_reason
 
 
 # ======================================================
@@ -147,11 +148,37 @@ class GeminiProvider(LLMInterface):
             return None
 
         text = getattr(response, "text", None)
-        if not text:
-            self.logger.error("Error while generating text with Gemini")
+        if not response:
+            self.logger.error("Gemini returned no response")
             return None
 
-        return text
+        candidates = getattr(response, "candidates", None) or []
+        finish_reason = None
+        if candidates:
+            finish_reason = getattr(candidates[0], "finish_reason", None)
+
+        finish_reason = normalize_finish_reason(finish_reason)
+        truncated = is_truncated_finish_reason(finish_reason)
+        text = getattr(response, "text", None) or ""
+
+        if truncated:
+            self.logger.warning(
+                "Gemini generation reached its output limit (model=%s, max_output_tokens=%s)",
+                self.generation_model_id,
+                max_output_tokens,
+            )
+
+        if not text and not truncated:
+            self.logger.error("Gemini returned no text")
+            return None
+
+        return GenerationResult(
+            text=text,
+            finish_reason=finish_reason,
+            truncated=truncated,
+        )
+
+
 
     async def embed_text(self, text: Union[str, List[str]],
                    document_type: str = None):

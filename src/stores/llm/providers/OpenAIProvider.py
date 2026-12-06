@@ -7,6 +7,7 @@ from ..LLMEnums import OpenAIEnums
 from openai import AsyncOpenAI
 import logging
 from typing import List, Union
+from ..LLMModels import GenerationResult, normalize_finish_reason, is_truncated_finish_reason
 
 
 # ======================================================
@@ -107,7 +108,23 @@ class OpenAIProvider(LLMInterface):
             self.logger.error("Error while generating text with OpenAI")
             return None
 
-        return response.choices[0].message.content
+        choice = response.choices[0]
+        finish_reason = normalize_finish_reason(choice.finish_reason)
+        truncated = is_truncated_finish_reason(finish_reason)
+
+        if truncated:
+            self.logger.warning(
+                "Generation stopped at the token limit (provider=OpenAI-compatible, "
+                "model=%s, max_tokens=%s)",
+                self.generation_model_id,
+                max_output_tokens,
+            )
+
+        return GenerationResult(
+            text=choice.message.content or "",
+            finish_reason=finish_reason,
+            truncated=truncated,
+        )
 
 
     async def embed_text(self, text: Union[str, List[str]], document_type: str = None):

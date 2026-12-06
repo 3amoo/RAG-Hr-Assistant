@@ -4,7 +4,7 @@
 
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional
-
+from uuid import UUID
 
 # ======================================================
 # Func.
@@ -19,11 +19,15 @@ class PushRequest(BaseModel):
 class SearchRequest(BaseModel):
     text: str = Field(min_length=1)
     limit: int = Field(default=10, ge=1, le=50)
+    department_id: int = Field(gt=0)
 
     @field_validator("text")
     @classmethod
-    def text_not_blank(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
+    def text_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
             raise ValueError("text must not be blank")
-        return v
+        return value
+
+class AnswerRequest(SearchRequest):
+    conversation_id: UUID | None = None

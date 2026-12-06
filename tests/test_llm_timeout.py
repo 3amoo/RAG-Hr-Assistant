@@ -45,11 +45,11 @@ async def test_generation_timeout_is_upstream_error():
     controller = _controller(generation_client=SlowGeneration())
 
     result = await controller.answer_rag_question(
-        FakeProject(), "Question?", generation_id="test-gen"
+        FakeProject(), "Question?", generation_id="test-gen", department_id=1
     )
 
     assert result.upstream_error == "generation_failed"
-    assert result.low_confidence is False
+    assert result.low_confidence is None
     assert result.citations == []
 
 
@@ -58,7 +58,7 @@ async def test_embedding_timeout_returns_upstream_error():
     controller = _controller(embedding_client=SlowEmbedding())
 
     result = await controller.search_vector_db_collection(
-        FakeProject(), "Question?", generation_id="test-gen"
+        FakeProject(), "Question?", generation_id="test-gen", department_id=1
     )
 
     assert result is None
