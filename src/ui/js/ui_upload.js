@@ -1,11 +1,12 @@
 // Handles file upload and keeps the stored file id for the process pages.
-import { uploadFile } from "./common.js";
+import { uploadFile, populateDepartmentSelect } from "./common.js";
 
 let form;
 let fileInput;
 let fileInfo;
 let submitButton;
 let resultArea;
+let departmentSelect;
 
 // Creates a DOM element with an optional class name and text content.
 function el(tag, className, text) {
@@ -113,10 +114,22 @@ async function runUpload() {
     return;
   }
 
+  const selectedScope = departmentSelect?.value || "";
+  if (!selectedScope) {
+    showAlert("info", "اختر قسمًا أو الخيار العام.");
+    return;
+  }
+  const isGeneral = selectedScope === "general";
+  const departmentId = isGeneral ? null : Number(selectedScope);
+  if (!isGeneral && (!Number.isInteger(departmentId) || departmentId < 1)) {
+    showAlert("error", "القسم المحدد غير صالح.");
+    return;
+  }
+
   submitButton.disabled = true;
   showLoading();
 
-  const result = await uploadFile(file);
+  const result = await uploadFile(file, { departmentId, isGeneral });
 
   if (result.error) {
     showAlert("error", result.error);
@@ -136,12 +149,22 @@ async function runUpload() {
 }
 
 // Wires up the form and the selected-file preview.
-export function initUpload() {
+export async function initUpload() {
   form = document.getElementById("upload-form");
   fileInput = document.getElementById("upload-file");
   fileInfo = document.getElementById("file-info");
   submitButton = document.getElementById("upload-button");
   resultArea = document.getElementById("upload-result");
+  departmentSelect = document.getElementById("upload-department");
+
+  submitButton.disabled = true;
+  const departmentsLoaded = departmentSelect
+    ? await populateDepartmentSelect(departmentSelect, { includeGeneral: true })
+    : true;
+  if (departmentSelect && !departmentsLoaded) {
+    showAlert("error", "تعذر تحميل الأقسام. الرفع معطل حتى تختار قسمًا صالحًا.");
+  }
+  submitButton.disabled = Boolean(departmentSelect) && !departmentsLoaded;
 
   updateFileInfo();
   fileInput.addEventListener("change", updateFileInfo);

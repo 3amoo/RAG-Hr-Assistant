@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
     autoretry_for=(Exception,),
     retry_kwargs={"max_retries": 3, "countdown": 60},
 )
-def push_after_process_task(self, prev_task_result, run_id: str = None, generation_id: str = None):
+def push_after_process_task(self, prev_task_result, run_id: str = None, generation_id: str = None, index_batch_id=None):
     # A duplicate/claimed processing task may finish with no result. That is a
     # normal skip, not malformed output: retrying it cannot change the outcome.
     if prev_task_result is None:
@@ -50,6 +50,7 @@ def push_after_process_task(self, prev_task_result, run_id: str = None, generati
 
     project_id = prev_task_result.get("project_id")
     do_reset = prev_task_result.get("do_reset")
+    index_batch_id = index_batch_id or prev_task_result.get("index_batch_id")
 
     if project_id is None:
         raise ValueError("process_project_files result is missing project_id")
@@ -59,6 +60,7 @@ def push_after_process_task(self, prev_task_result, run_id: str = None, generati
             self, project_id, do_reset,
             run_id=run_id,
             generation_id=generation_id,
+            index_batch_id=index_batch_id,
         )
     )
 
@@ -67,6 +69,7 @@ def push_after_process_task(self, prev_task_result, run_id: str = None, generati
         "do_reset": do_reset,
         "run_id": run_id,
         "generation_id": generation_id,
+        "index_batch_id": str(index_batch_id) if index_batch_id else None,
         "task_results": task_results,
     }
 
@@ -79,12 +82,13 @@ def push_after_process_task(self, prev_task_result, run_id: str = None, generati
 )
 def process_and_push_workflow(self, project_id: int, file_id: str,
                               chunk_size: int, overlap_size: int, do_reset: int,
-                              run_id: str = None, generation_id: str = None):
+                              run_id: str = None, generation_id: str = None,
+                              index_batch_id=None):
     workflow = chain(
         process_project_files.s(
-            project_id, file_id, chunk_size, overlap_size, do_reset
+            project_id, file_id, chunk_size, overlap_size, do_reset, index_batch_id
         ),
-        push_after_process_task.s(run_id=run_id, generation_id=generation_id),
+        push_after_process_task.s(run_id=run_id, generation_id=generation_id, index_batch_id=index_batch_id),
     )
 
     result = workflow.apply_async()
@@ -94,6 +98,7 @@ def process_and_push_workflow(self, project_id: int, file_id: str,
         "workflow_id": result.id,
         "run_id": run_id,
         "generation_id": generation_id,
+        "index_batch_id": str(index_batch_id) if index_batch_id else None,
         "tasks": [
             "tasks.file_processing.process_project_files",
             "tasks.data_indexing.index_data_content",

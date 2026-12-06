@@ -4,6 +4,7 @@
 
 import asyncio
 import logging
+import uuid
 
 from celery_app import celery_app, get_setup_utils
 from controllers import NLPController, ProcessController
@@ -15,7 +16,7 @@ from models.ProjectModel import ProjectModel
 from models.db_schemes import DataChunk
 from models.enums.AssetTypeEnum import AssetTypeEnum
 from utils.idempotency_manager import IdempotencyManager
-
+from utils.chunk_hash import compute_chunk_hash
 
 # ======================================================
 # Func.
@@ -34,16 +35,18 @@ logger = logging.getLogger(__name__)
     retry_kwargs={"max_retries": 3, "countdown": 60},
 )
 def process_project_files(self, project_id: int, file_id: str,
-                          chunk_size: int, overlap_size: int, do_reset: int):
+                          chunk_size: int, overlap_size: int, do_reset: int,
+                          index_batch_id=None):
     return asyncio.run(
         _process_project_files(
-            self, project_id, file_id, chunk_size, overlap_size, do_reset
+            self, project_id, file_id, chunk_size, overlap_size, do_reset, index_batch_id
         )
     )
 
 
 async def _process_project_files(task_instance, project_id: int, file_id: str,
-                                 chunk_size: int, overlap_size: int, do_reset: int):
+                                 chunk_size: int, overlap_size: int, do_reset: int,
+                                 index_batch_id=None):
     db_engine, vectordb_client = None, None
     task_record = None
     idempotency_manager = None
@@ -52,8 +55,6 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
         (
             db_engine,
             db_client,
-            _llm_provider_factory,
-            _vectordb_provider_factory,
             generation_client,
             embedding_client,
             vectordb_client,
@@ -70,6 +71,7 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
             "chunk_size": chunk_size,
             "overlap_size": overlap_size,
             "do_reset": do_reset,
+            "index_batch_id": str(index_batch_id) if index_batch_id else None,
         }
 
         task_record, claimed = await idempotency_manager.claim_task(
@@ -101,6 +103,11 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
         )
 
         asset_model = await AssetModel.create_instance(db_client=db_client)
+
+        # A reset is full-project only. The route/schema also reject this combo,
+        # but keep a defensive check here because tasks can be called directly.
+        if int(do_reset or 0) == 1 and file_id:
+            raise ValueError("A project reset cannot be combined with a specific file_id.")
 
         if file_id:
             asset_record = await asset_model.get_asset_record(
@@ -147,9 +154,13 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
         no_files = 0
         skipped_files = []
         all_chunk_records = []
+        is_reset = int(do_reset or 0) == 1
+        batch_uuid = uuid.UUID(str(index_batch_id)) if (is_reset and index_batch_id) else None
+        if is_reset and batch_uuid is None:
+            # Defensive: reset flows should provide a batch id; generate one to
+            # avoid staging rows with NULL batch id (which would look "current").
+            batch_uuid = uuid.uuid4()
 
-        # Parse and validate every file before touching existing data. A corrupt
-        # file should be skipped, not wipe the collection and abort the batch.
         for asset_id, asset_name in project_files_ids.items():
             try:
                 file_content = process_controller.get_file_content(file_id=asset_name)
@@ -165,16 +176,18 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
                 if not file_chunks:
                     raise ValueError("no chunks produced from file")
 
-                all_chunk_records.extend(
-                    DataChunk(
-                        chunk_text=chunk.page_content,
-                        chunk_metadata=chunk.metadata,
-                        chunk_order=i + 1,
-                        chunk_project_id=project.project_id,
-                        chunk_asset_id=asset_id,
+                for i, chunk in enumerate(file_chunks):
+                    all_chunk_records.append(
+                        DataChunk(
+                            chunk_text=chunk.page_content,
+                            chunk_metadata=chunk.metadata,
+                            chunk_order=i + 1,
+                            chunk_project_id=project.project_id,
+                            chunk_asset_id=asset_id,
+                            chunk_hash=compute_chunk_hash(chunk.page_content),
+                            chunk_batch_id=batch_uuid if is_reset else None,
+                        )
                     )
-                    for i, chunk in enumerate(file_chunks)
-                )
                 no_files += 1
             except Exception as e:
                 logger.error(
@@ -184,17 +197,27 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
                     {"asset_id": asset_id, "file_id": asset_name, "reason": str(e)}
                 )
 
-        # Reset only when there is new content to replace the old data with.
-        if do_reset == 1 and all_chunk_records:
-            collection_name = nlp_controller.create_collection_name(
-                project_id=project.project_id
-            )
-            _ = await vectordb_client.delete_collection(collection_name=collection_name)
-            _ = await chunk_model.delete_chunks_by_project_id(
-                project_id=project.project_id
+        # Reset is all-or-nothing: if any file failed, do NOT insert staged rows
+        # and do NOT touch the current active index/chunks.
+        if is_reset and skipped_files:
+            raise RuntimeError(
+                "Project reset stopped because one or more files could not be processed: "
+                + "; ".join(item["file_id"] for item in skipped_files)
             )
 
-        no_records = await chunk_model.insert_many_chunks(chunks=all_chunk_records)
+        # Non-reset: old behavior (insert/skip duplicates by per-asset hash).
+        # Reset: stage rows under a batch id. Do NOT delete the active collection
+        # or current chunks here; activation happens after successful indexing.
+        if is_reset:
+            if not all_chunk_records:
+                # Nothing to stage (e.g. no files produced chunks) - treat as failure
+                # to avoid activating an empty replacement.
+                raise RuntimeError("Project reset produced no chunks to index.")
+            insert_stats = await chunk_model.insert_staged_chunks(chunks=all_chunk_records)
+        else:
+            insert_stats = await chunk_model.insert_new_chunks(chunks=all_chunk_records)
+
+        no_records = insert_stats["inserted"]
 
         result = {
             "signal": ResponseSignal.PROCESSING_SUCCESS.value,
@@ -203,6 +226,8 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
             "skipped_files": skipped_files,
             "project_id": project_id,
             "do_reset": do_reset,
+            "skipped_duplicate_chunks": insert_stats["skipped_duplicates"],
+            "index_batch_id": str(batch_uuid) if is_reset else None,
         }
 
         task_instance.update_state(

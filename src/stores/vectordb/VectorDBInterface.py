@@ -70,9 +70,16 @@ class VectorDBInterface(ABC):
         pass
 
     @abstractmethod
-    async def search_by_vector(self, collection_name: str, vector: list, limit: int,
-                            generation_id = None) -> List[RetrievedDocument]:
-        pass
+    async def search_by_vector(
+        self,
+        collection_name: str,
+        vector: list,
+        limit: int,
+        generation_id=None,
+        project_id: int | None = None,
+        department_id: int | None = None,
+    ):
+        raise NotImplementedError
 
     @abstractmethod
     async def delete_generation_vectors(self, collection_name: str, generation_id):

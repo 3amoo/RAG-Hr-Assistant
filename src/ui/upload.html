@@ -14,6 +14,12 @@
 
       <form id="upload-form">
         <label class="field">
+          <span>قسم المستند</span>
+          <select id="upload-department" required>
+            <option value="">جارٍ تحميل الأقسام...</option>
+          </select>
+        </label>
+        <label class="field">
           <span>الملف</span>
           <input id="upload-file" name="file" type="file">
         </label>
@@ -31,10 +37,10 @@
 
   <script type="module">
     import { renderChrome } from "./js/common.js";
-    import { initUpload } from "./js/upload.js";
+    import { initUpload } from "./js/ui_upload.js";
 
     renderChrome("upload");
-    initUpload();
+    await initUpload();
   </script>
 </body>
 </html>

@@ -27,7 +27,7 @@ os.environ.update(
         "APP_VERSION": "eval",
         "FILE_ALLOWED_TYPES": '["text/plain", "application/pdf"]',
         "FILE_MAX_SIZE": "10",
-        "FILE_DEFAULT_CHUNK_SIZE": "1000",
+        "FILE_UPLOAD_READ_BYTES": "1000",
         "POSTGRES_USERNAME": "test",
         "POSTGRES_PASSWORD": "test",
         "POSTGRES_HOST": "localhost",
@@ -35,8 +35,6 @@ os.environ.update(
         "POSTGRES_MAIN_DATABASE": "test",
         "GENERATION_BACKEND": "OPENAI",
         "EMBEDDING_BACKEND": "COHERE",
-        "VECTOR_DB_BACKEND": "PGVECTOR",
-        "VECTOR_DB_PATH": "qdrant_db",
         "PRIMARY_LANG": "en",
         "DEFAULT_LANG": "en",
         "API_KEY": "",
@@ -93,6 +91,9 @@ class FakeEmbedding:
         return [[0.1] * self.embedding_size for _ in texts]
 
 
+from stores.llm.LLMModels import GenerationResult
+
+
 class FakeGeneration:
     class enums:
         SYSTEM = type("SystemRole", (), {"value": "system"})()
@@ -104,7 +105,19 @@ class FakeGeneration:
         return {"role": role, "content": prompt}
 
     async def generate_text(self, prompt, chat_history=None):
-        return "Based on the indexed policy, here is the answer."
+        # Select the first retrieved chunk ID from the rendered prompt context.
+        ids = [int(m) for m in re.findall(r"SOURCE CHUNK ID: (\\d+)", prompt)]
+        return GenerationResult(
+            text=json.dumps(
+                {
+                    "answer": "Based on the indexed policy, here is the answer.",
+                    "citation_chunk_ids": ids[:1],
+                },
+                ensure_ascii=False,
+            ),
+            finish_reason="STOP",
+            truncated=False,
+        )
 
 
 class LexicalVectorDB:
@@ -116,7 +129,15 @@ class LexicalVectorDB:
         self.corpus_tokens = corpus_tokens
         self.idf = idf
 
-    async def search_by_vector(self, collection_name, vector, limit, generation_id=None):
+    async def search_by_vector(
+        self,
+        collection_name,
+        vector,
+        limit,
+        generation_id=None,
+        project_id=None,
+        department_id=None,
+    ):
         query_tokens = tokenize(self.state["query"])
         scored = [
             (lexical_score(query_tokens, tokens, self.idf), index)
@@ -177,9 +198,19 @@ def main() -> int:
         state["query"] = ""
         result = asyncio.run(
             controller.answer_rag_question(
-                project=FakeProject(), query=item["question"], limit=5
+                project=FakeProject(),
+                query=item["question"],
+                limit=5,
+                generation_id="eval",
+                department_id=1,
             )
         )
+
+        if result.upstream_error:
+            raise RuntimeError(
+                f"Evaluation question failed: {item['question']!r} "
+                f"-> {result.upstream_error}"
+            )
         refusals.append(result.low_confidence == item["expected_refusal"])
 
         if not result.low_confidence and item["expected_source"]:

@@ -1,5 +1,5 @@
 // Handles the search form and renders matching chunks as cards.
-import { search } from "./common.js";
+import { search, populateDepartmentSelect } from "./common.js";
 
 let form;
 let textInput;
@@ -7,6 +7,7 @@ let limitInput;
 let counter;
 let submitButton;
 let resultsArea;
+let departmentSelect;
 
 // Creates a DOM element with an optional class name and text content.
 function el(tag, className, text) {
@@ -105,13 +106,19 @@ async function runSearch() {
     return;
   }
 
+  const departmentId = departmentSelect?.value || "";
+  if (!departmentId) {
+    showAlert("info", "اختر القسم أولًا.");
+    return;
+  }
+
   const parsedLimit = Number.parseInt(limitInput.value, 10);
   const limit = Number.isInteger(parsedLimit) && parsedLimit >= 1 ? parsedLimit : 5;
 
   submitButton.disabled = true;
   showLoading();
 
-  const result = await search(text, limit);
+  const result = await search(text, limit, departmentId);
 
   if (result.error) {
     showAlert("error", result.error);
@@ -129,13 +136,23 @@ async function runSearch() {
 }
 
 // Wires up the form and its keyboard shortcut.
-export function initSearch() {
+export async function initSearch() {
   form = document.getElementById("search-form");
   textInput = document.getElementById("search-text");
   limitInput = document.getElementById("search-limit");
   counter = document.getElementById("text-counter");
   submitButton = document.getElementById("search-button");
   resultsArea = document.getElementById("search-results");
+  departmentSelect = document.getElementById("search-department");
+
+  submitButton.disabled = true;
+  const departmentsLoaded = departmentSelect
+    ? await populateDepartmentSelect(departmentSelect)
+    : true;
+  if (departmentSelect && !departmentsLoaded) {
+    showAlert("error", "تعذر تحميل الأقسام. البحث معطل حتى تختار قسمًا صالحًا.");
+  }
+  submitButton.disabled = Boolean(departmentSelect) && !departmentsLoaded;
 
   updateCounter();
   textInput.addEventListener("input", updateCounter);

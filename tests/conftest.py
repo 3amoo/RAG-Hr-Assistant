@@ -24,8 +24,6 @@ os.environ.update(
         "POSTGRES_MAIN_DATABASE": "test",
         "GENERATION_BACKEND": "OPENAI",
         "EMBEDDING_BACKEND": "COHERE",
-        "VECTOR_DB_BACKEND": "PGVECTOR",
-        "VECTOR_DB_PATH": "qdrant_db",
         "PRIMARY_LANG": "en",
         "DEFAULT_LANG": "en",
         "MIN_RETRIEVAL_SCORE": "0.25",

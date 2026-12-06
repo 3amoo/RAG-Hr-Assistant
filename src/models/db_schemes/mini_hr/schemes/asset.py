@@ -4,7 +4,7 @@
 
 import uuid
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Boolean,func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -28,6 +28,7 @@ class Asset(SQLAlchemyBase):
 
     asset_type = Column(String, nullable=False)
     asset_name = Column(String, nullable=False)
+    asset_name_key = Column(String, nullable=True)
     asset_size = Column(Integer, nullable=False)
     asset_config = Column(JSONB, nullable=True)
 
@@ -36,6 +37,14 @@ class Asset(SQLAlchemyBase):
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
+
+    is_general = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+
 
     project = relationship("Project", back_populates="assets")
     department = relationship("Department", back_populates="assets")
@@ -46,4 +55,11 @@ class Asset(SQLAlchemyBase):
         Index("ix_asset_department_id", department_id),
         Index("ix_asset_type", asset_type),
         Index("uq_assets_project_name", asset_project_id, asset_name, unique=True),
+        Index(
+                "uq_assets_project_name_key",
+                asset_project_id,
+                asset_name_key,
+                unique=True,
+                postgresql_where=asset_name_key.is_not(None),
+            ),
     )

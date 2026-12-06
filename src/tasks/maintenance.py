@@ -36,12 +36,10 @@ async def _clean_celery_executions_table(task_instance):
         (
             db_engine,
             db_client,
-            _llm_provider_factory,
-            _vectordb_provider_factory,
-            _generation_client,
-            _embedding_client,
+            generation_client,
+            embedding_client,
             vectordb_client,
-            _template_parser,
+            template_parser,
         ) = await get_setup_utils()
 
         idempotency_manager = IdempotencyManager(db_client, db_engine)

@@ -3,7 +3,7 @@
 # ======================================================
 
 from ..VectorDBInterface import VectorDBInterface
-from ..VectorDBEnums import (DistanceMethodEnums, PgVectorTableSchemeEnums, 
+from ..VectorDBEnums import (DistanceMethodEnums, PgVectorTableSchemeEnums,
                              PgVectorDistanceMethodEnums, PgVectorIndexTypeEnums)
 import logging
 from typing import List
@@ -57,17 +57,17 @@ class PGVectorProvider(VectorDBInterface):
 
     def __init__(self, db_client, default_vector_size: int = 786,
                        distance_method: str = None, index_threshold: int=100):
-        
+
         self.db_client = db_client
         self.default_vector_size = default_vector_size
-        
+
         self.index_threshold = index_threshold
 
         if distance_method == DistanceMethodEnums.COSINE.value:
             distance_method = PgVectorDistanceMethodEnums.COSINE.value
         elif distance_method == DistanceMethodEnums.DOT.value:
             distance_method = PgVectorDistanceMethodEnums.DOT.value
-            
+
         allowed_distance = {item.value for item in PgVectorDistanceMethodEnums}
         if distance_method is not None and distance_method not in allowed_distance:
             raise ValueError(
@@ -109,7 +109,7 @@ class PGVectorProvider(VectorDBInterface):
                 record = results.scalar_one_or_none()
 
         return record
-    
+
     async def list_all_collections(self) -> List:
         records = []
         async with self.db_client() as session:
@@ -121,16 +121,16 @@ class PGVectorProvider(VectorDBInterface):
                 )
                 results = await session.execute(list_tbl, {"prefix": f"{self.pgvector_table_prefix}%"})
                 records = results.scalars().all()
-        
+
         return records
-    
+
     async def get_collection_info(self, collection_name: str, generation_id=None) -> dict:
         async with self.db_client() as session:
             async with session.begin():
-                
+
                 table_info_sql = sql_text(f'''
-                    SELECT schemaname, tablename, tableowner, tablespace, hasindexes 
-                    FROM pg_tables 
+                    SELECT schemaname, tablename, tableowner, tablespace, hasindexes
+                    FROM pg_tables
                     WHERE tablename = :collection_name
                     AND schemaname = current_schema()
                 ''')
@@ -161,7 +161,7 @@ class PGVectorProvider(VectorDBInterface):
                     },
                     "record_count": record_count.scalar_one(),
                 }
-            
+
     async def delete_collection(self, collection_name: str):
         async with self.db_client() as session:
             async with session.begin():
@@ -170,7 +170,7 @@ class PGVectorProvider(VectorDBInterface):
                 delete_sql = sql_text(f'DROP TABLE IF EXISTS {_quote_ident(collection_name)}')
                 await session.execute(delete_sql)
                 await session.commit()
-        
+
         return True
 
     async def create_collection(self, collection_name: str,
@@ -227,29 +227,29 @@ class PGVectorProvider(VectorDBInterface):
 
 
 
-    
+
     async def is_index_existed(self, collection_name: str) -> bool:
         index_name = self.default_index_name(collection_name)
-        
+
         async with self.db_client() as session:
             async with session.begin():
-                check_sql = sql_text(f""" 
-                                    SELECT 1 
-                                    FROM pg_indexes 
+                check_sql = sql_text(f"""
+                                    SELECT 1
+                                    FROM pg_indexes
                                     WHERE tablename = :collection_name
                                     AND indexname = :index_name
                                     AND schemaname = current_schema()
                                     """)
                 results = await session.execute(check_sql, {"index_name": index_name, "collection_name": collection_name})
-                
+
                 return bool(results.scalar_one_or_none())
 
 
     async def _create_vector_index_in_session( self, session, collection_name: str,
                                               index_type: str, *, reset: bool = False) -> bool:
-        
+
         index_name = self.default_index_name(collection_name)
-        
+
         allowed_index_types = {item.value for item in PgVectorIndexTypeEnums}
         if index_type not in allowed_index_types:
             raise ValueError(
@@ -257,10 +257,10 @@ class PGVectorProvider(VectorDBInterface):
                 f"supported: {sorted(allowed_index_types)}"
             )
 
-        
+
         table = _quote_ident(collection_name)
         index = _quote_ident(index_name)
-        
+
         await session.execute(
             sql_text("SELECT pg_advisory_xact_lock(hashtext(:lock_name))"),
             {"lock_name": index_name},
@@ -304,8 +304,8 @@ class PGVectorProvider(VectorDBInterface):
                     session, collection_name, index_type
                 )
 
-                
-    async def reset_vector_index(self, collection_name: str, 
+
+    async def reset_vector_index(self, collection_name: str,
                                         index_type: str = PgVectorIndexTypeEnums.HNSW.value) -> bool:
         async with self.db_client() as session:
             async with session.begin():
@@ -313,17 +313,17 @@ class PGVectorProvider(VectorDBInterface):
                     session, collection_name, index_type, reset=True
                 )
 
-    
+
     async def insert_one(self, collection_name: str, text: str, vector: list,
                      metadata: dict = None,
                      record_id: str = None,
                      generation_id=None):
-        
+
         is_collection_existed = await self.is_collection_existed(collection_name=collection_name)
         if not is_collection_existed:
             self.logger.error(f"Can not insert new record to non-existed collection: {collection_name}")
             return False
-        
+
         if not record_id:
             self.logger.error(f"Can not insert new record without chunk_id: {collection_name}")
             return False
@@ -331,7 +331,7 @@ class PGVectorProvider(VectorDBInterface):
         if not generation_id:
             self.logger.error(f"Can not insert record without generation_id: {collection_name}")
             return False
-        
+
         async with self.db_client() as session:
             async with session.begin():
                 insert_sql = sql_text(f'''
@@ -359,7 +359,7 @@ class PGVectorProvider(VectorDBInterface):
                 })
 
             await self.create_vector_index(collection_name=collection_name)
-        
+
         return True
 
 
@@ -367,12 +367,12 @@ class PGVectorProvider(VectorDBInterface):
                          vectors: list, metadata: list = None,
                          record_ids: list = None, batch_size: int = 50,
                          generation_id=None):
-        
+
         is_collection_existed = await self.is_collection_existed(collection_name=collection_name)
         if not is_collection_existed:
             self.logger.error(f"Can not insert new records to non-existed collection: {collection_name}")
             return False
-        
+
         if not isinstance(batch_size, int) or batch_size <= 0:
             self.logger.error(f"Invalid batch_size for collection: {collection_name}")
             return False
@@ -396,7 +396,7 @@ class PGVectorProvider(VectorDBInterface):
         if not generation_id:
             self.logger.error(f"Can not insert records without generation_id: {collection_name}")
             return False
-        
+
         async with self.db_client() as session:
             async with session.begin():
                 for i in range(0, len(texts), batch_size):
@@ -408,7 +408,7 @@ class PGVectorProvider(VectorDBInterface):
                     values = []
 
                     for _text, _vector, _metadata, _record_id in zip(batch_texts, batch_vectors, batch_metadata, batch_record_ids):
-                        
+
                         metadata_json = json.dumps(_metadata, ensure_ascii=False) if _metadata is not None else "{}"
                         values.append({
                             'text': _text,
@@ -417,7 +417,7 @@ class PGVectorProvider(VectorDBInterface):
                             'chunk_id': _record_id,
                             'generation_id': str(generation_id),
                         })
-                    
+
                     batch_insert_sql = sql_text(f'''
                         INSERT INTO {_quote_ident(collection_name)}
                             ({PgVectorTableSchemeEnums.TEXT.value},
@@ -437,65 +437,97 @@ class PGVectorProvider(VectorDBInterface):
         await self.create_vector_index(collection_name=collection_name)
 
         return True
-    
-    async def search_by_vector(self, collection_name: str, vector: list,
-                               limit: int, generation_id=None):
 
+    async def search_by_vector(
+        self,
+        collection_name: str,
+        vector: list,
+        limit: int,
+        generation_id=None,
+        project_id: int | None = None,
+        department_id: int | None = None,
+    ):
         if not generation_id:
-            self.logger.error(f"generation_id is required for search: {collection_name}")
+            self.logger.error("generation_id is required for search: %s", collection_name)
+            return False
+        if project_id is None or department_id is None:
+            self.logger.error("project_id and department_id are required for scoped search")
+            return False
+        if not await self.is_collection_existed(collection_name=collection_name):
+            self.logger.error(
+                "Cannot search a missing vector collection: %s", collection_name
+            )
             return False
 
-    
+        vector_value = "[" + ",".join(str(value) for value in vector) + "]"
+        table = _quote_ident(collection_name)
+        vec_col = PgVectorTableSchemeEnums.VECTOR.value
 
-        is_collection_existed = await self.is_collection_existed(collection_name=collection_name)
-        if not is_collection_existed:
-            self.logger.error(f"Can not search for records in a non-existed collection: {collection_name}")
-            return False
+        if self.distance_method == PgVectorDistanceMethodEnums.COSINE.value:
+            score_expr = f"1 - (v.{vec_col} <=> :vector)"
+            order_expr = f"v.{vec_col} <=> :vector"
+        elif self.distance_method == PgVectorDistanceMethodEnums.DOT.value:
+            score_expr = f"- (v.{vec_col} <#> :vector)"
+            order_expr = f"v.{vec_col} <#> :vector"
+        else:
+            raise ValueError(f"Unsupported pgvector distance method: {self.distance_method}")
+
+        query = sql_text(
+            f"""
+            SELECT
+                v.{PgVectorTableSchemeEnums.TEXT.value} AS text,
+                {score_expr} AS score,
+                v.{PgVectorTableSchemeEnums.CHUNK_ID.value} AS chunk_id,
+                v.{PgVectorTableSchemeEnums.METADATA.value} AS doc_metadata
+            FROM {table} AS v
+            JOIN chunks AS c
+            ON c.chunk_id = v.{PgVectorTableSchemeEnums.CHUNK_ID.value}
+            JOIN assets AS a
+            ON a.asset_id = c.chunk_asset_id
+            WHERE v.{PgVectorTableSchemeEnums.GENERATION_ID.value} = :generation_id
+            AND c.chunk_project_id = :project_id
+            AND a.asset_project_id = :project_id
+            AND c.chunk_retired_at IS NULL
+            AND c.chunk_batch_id IS NULL
+            AND (
+                    a.department_id = :department_id
+                    OR (a.department_id IS NULL AND a.is_general IS TRUE)
+            )
+            ORDER BY {order_expr} ASC
+            LIMIT :limit
+            """
+        )
+
+        params = {
+            "vector": vector_value,
+            "limit": int(limit),
+            "generation_id": str(generation_id),
+            "project_id": int(project_id),
+            "department_id": int(department_id),
+        }
 
 
-        vector = "[" + ",".join([str(v) for v in vector]) + "]"
         async with self.db_client() as session:
             async with session.begin():
-                where_clause = ""
-                params = {"vector": vector, "limit": int(limit)}
-                if generation_id:
-                    where_clause = f"WHERE {PgVectorTableSchemeEnums.GENERATION_ID.value} = :generation_id"
-                    params["generation_id"] = str(generation_id)
-
-                vec_col = PgVectorTableSchemeEnums.VECTOR.value
-                if self.distance_method == PgVectorDistanceMethodEnums.COSINE.value:
-                    score_expr = f'1 - ({vec_col} <=> :vector)'
-                elif self.distance_method == PgVectorDistanceMethodEnums.DOT.value:
-                    score_expr = f'- ({vec_col} <#> :vector)'
-                else:
-                    raise ValueError(
-                        f"Unsupported pgvector distance method: {self.distance_method}"
+                if getattr(self, "hnsw_ef_search", None):
+                    await session.execute(
+                        sql_text("SELECT set_config('hnsw.ef_search', :value, true)"),
+                        {"value": str(max(int(self.hnsw_ef_search), int(limit)))},
                     )
-
-                search_sql = sql_text(
-                    f'SELECT {PgVectorTableSchemeEnums.TEXT.value} as text, '
-                    f'{score_expr} as score, '
-                    f'{PgVectorTableSchemeEnums.CHUNK_ID.value} as chunk_id, '
-                    f'{PgVectorTableSchemeEnums.METADATA.value} as doc_metadata '
-                    f'FROM {_quote_ident(collection_name)} '
-                    f'{where_clause} '
-                    'ORDER BY score DESC '
-                    'LIMIT :limit'
-                )
-
-                result = await session.execute(search_sql, params)
-
+                result = await session.execute(query, params)
                 records = result.fetchall()
 
-                return [
-                    RetrievedDocument(
-                        text=record.text,
-                        score=float(record.score),
-                        chunk_id=record.chunk_id,
-                        metadata=_parse_metadata(record.doc_metadata),
-                    )
-                    for record in records
-                ]
+        return [
+            RetrievedDocument(
+                text=record.text,
+                score=float(record.score),
+                chunk_id=record.chunk_id,
+                metadata=_parse_metadata(record.doc_metadata),
+            )
+            for record in records
+        ]
+
+
     async def delete_generation_vectors(self, collection_name: str, generation_id):
         if not await self.is_collection_existed(collection_name):
             return 0

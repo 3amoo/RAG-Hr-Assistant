@@ -2,11 +2,10 @@
 # Import Libs
 # ======================================================
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from .BaseDataModel import BaseDataModel
-
-
+from .db_schemes import Department
 # ======================================================
 # Func.
 # ======================================================
@@ -68,3 +67,13 @@ class DepartmentModel(BaseDataModel):
                 )
 
         return (result.rowcount or 0) > 0
+
+
+    async def get_active_departments(self):
+        async with self.db_client() as session:
+            result = await session.execute(
+                select(Department)
+                .where(Department.deleted_at.is_(None))
+                .order_by(Department.name)
+            )
+            return result.scalars().all()

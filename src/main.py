@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from routes import base, data, nlp
 from helpers.config import get_settings
 from stores.llm.LLMProviderFactory import LLMProviderFactory
-from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
+from stores.vectordb.providers.PGVectorProvider import PGVectorProvider
 from stores.llm.templates.template_parser import TemplateParser
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -65,7 +65,6 @@ async def startup_span():
     )
 
     llm_provider_factory = LLMProviderFactory(settings)
-    vectordb_provider_factory = VectorDBProviderFactory(config=settings, db_client=app.db_client)
 
     # generation client
     app.generation_client = llm_provider_factory.create(provider=settings.GENERATION_BACKEND)
@@ -77,8 +76,11 @@ async def startup_span():
                                                     embedding_size=settings.EMBEDDING_MODEL_SIZE)
     
     # vector db client
-    app.vectordb_client = vectordb_provider_factory.create(
-        provider=settings.VECTOR_DB_BACKEND
+    app.vectordb_client = PGVectorProvider(
+        db_client=app.db_client,
+        distance_method=settings.VECTOR_DB_DISTANCE_METHOD,
+        default_vector_size=settings.EMBEDDING_MODEL_SIZE,
+        index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
     )
     await app.vectordb_client.connect()
 

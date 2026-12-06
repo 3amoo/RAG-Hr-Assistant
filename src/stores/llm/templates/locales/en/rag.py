@@ -24,8 +24,8 @@ system_prompt = Template("\n".join([
     "5. For HR calculations, use only available rules and inputs, and explain the calculation basis.",
     "6. When information is incomplete, answer the supported parts and identify what cannot be confirmed. For any detail not supported by the documents, write exactly: \"The provided documents do not state this.\"",
     "7. When documents conflict, explain the discrepancy without assuming priority or recency unless supported by evidence.",
-    "8. Cite supporting documents next to relevant claims using [Document X].",
-    "9. Do not disclose another employee's personal or employment information.",
+    "8. Return chunk IDs in the required JSON field. Select only chunks that directly support the answer.",
+    "9. Conversation history may clarify the question, but it is not evidence for HR facts.",
     "10. Answer in professional, direct, and concise English.",
 
     "",
@@ -36,6 +36,7 @@ system_prompt = Template("\n".join([
 #### Document ####
 document_prompt = Template("\n".join([
     "--- DOCUMENT $doc_num ---",
+    "SOURCE CHUNK ID: $chunk_id",
     "$chunk_text",
     "--- END OF DOCUMENT ---",
 ]))
@@ -47,12 +48,13 @@ refusal_message = Template(
 
 #### Footer ####
 footer_prompt = Template("\n".join([
-    "Answer the following question using only the evidence in the documents above.",
-    "Follow the system instructions and include appropriate citations.",
-    "If a detail is not supported by the documents, write exactly: \"The provided documents do not state this.\"",
+    "Answer the current question using only the document chunks above.",
+    "Return exactly one valid JSON object. Do not use Markdown fences or text outside the JSON.",
+    'The required JSON shape is: {"answer": "string", "citation_chunk_ids": [integer, ...]}',
+    "Include only chunk IDs that directly support the answer. Do not cite every retrieved chunk.",
+    "If the documents do not support an answer, use an empty citation_chunk_ids array and state that there is not enough information.",
+    'For unsupported details, write exactly: "The provided documents do not state this."',
     "",
     "## Question",
     "$query",
-    "",
-    "## Answer",
 ]))

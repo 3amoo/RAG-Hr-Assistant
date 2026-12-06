@@ -12,11 +12,10 @@ on the host.
 | Python | `python3` (3.14) | All dependencies have cp314 wheels |
 | PostgreSQL | `postgresql18` / `postgresql18-client` | Used for projects, assets, chunks, task records |
 | Redis | `redis` | Used as Celery result backend, and can also be the broker |
-| Qdrant | Python package `qdrant-client` | Embedded/local mode; no server needed |
 | RabbitMQ | not packaged | Use Redis as the Celery broker, or run RabbitMQ in Docker |
-| pgvector | not packaged | Use the Qdrant backend, or run PostgreSQL in Docker |
+| pgvector | not packaged | Use PostgreSQL in Docker |
 
-The project supports `VECTOR_DB_BACKEND="QDRANT"` without any pgvector
+
 extension. That is the recommended native setup.
 
 ## 1. Install system packages
@@ -72,11 +71,10 @@ SQL
 
 Then set `POSTGRES_USERNAME` and `POSTGRES_PASSWORD` in `src/.env` to match.
 
-> **pgvector:** if you want `VECTOR_DB_BACKEND="PGVECTOR"` natively, you must
+
 > build the extension from <https://github.com/pgvector/pgvector> against the
 > PostgreSQL server headers. Void does not ship a `pgvector` package. Building
-> it is outside the scope of this guide; use Qdrant or the Docker stack
-> instead.
+> it is outside the scope of this guide; or the Docker stack instead.
 
 ## 3. Start Redis
 
@@ -130,16 +128,6 @@ POSTGRES_HOST="localhost"
 POSTGRES_PORT=5432
 POSTGRES_MAIN_DATABASE="minihr"
 
-# No pgvector extension is required with Qdrant.
-VECTOR_DB_BACKEND="QDRANT"
-VECTOR_DB_PATH="qdrant_db"
-
-# Recommended: run Qdrant as a server (for example in Docker) so the API and
-# Celery workers can share it. Leave QDRANT_URL empty only for single-process
-# local mode.
-QDRANT_URL="http://localhost:6333"
-QDRANT_API_KEY=""
-
 # RabbitMQ is not packaged on Void; use Redis for both broker and results.
 CELERY_BROKER_URL="redis://:CHANGE_ME@localhost:6379/0"
 CELERY_RESULT_BACKEND="redis://:CHANGE_ME@localhost:6379/0"
@@ -147,28 +135,6 @@ CELERY_RESULT_BACKEND="redis://:CHANGE_ME@localhost:6379/0"
 
 Add your `OPENAI_API_KEY`, `COHERE_API_KEY`, and/or `GEMINI_API_KEY` as needed.
 
-### Qdrant: server vs local mode
-
-`QDRANT_URL` selects the mode:
-
-- **Server mode** (`QDRANT_URL="http://localhost:6333"`): the API and all Celery
-  workers can share one Qdrant instance. This is the recommended native setup.
-  Qdrant is not packaged on Void; the simplest option is Docker:
-
-  ```bash
-  docker run -d --name qdrant \
-    -p 6333:6333 \
-    -v qdrant_storage:/qdrant/storage \
-    qdrant/qdrant:v1.13.6
-  ```
-
-- **Local mode** (`QDRANT_URL=""`): `qdrant-client` opens the on-disk database
-  at `VECTOR_DB_PATH`. Only one process can hold that database open at a time,
-  so local mode is suitable for a single API process, not for an API plus
-  Celery workers.
-
-When running from `src/`, a relative `VECTOR_DB_PATH` becomes
-`src/qdrant_db/`.
 
 ## 6. Run migrations
 
@@ -273,10 +239,3 @@ RabbitMQ is not packaged on Void. Use Redis as the broker:
 ```dotenv
 CELERY_BROKER_URL="redis://:CHANGE_ME@localhost:6379/0"
 ```
-
-### Qdrant local storage errors
-
-Only one process can open a local Qdrant path at a time. If you see a lock
-error, either run a single API process or switch to server mode by setting
-`QDRANT_URL` (see above). The Docker stack uses pgvector by default, so it does
-not have this limitation.

@@ -6,6 +6,11 @@ from controllers import NLPController
 from stores.llm.templates.template_parser import TemplateParser
 
 from fakes import FakeEmbedding, FakeGeneration, FakeProject, FakeVectorDB, document
+import json
+
+
+def _answer_json(chunk_id=1, text="Here is the answer."):
+    return json.dumps({"answer": text, "citation_chunk_ids": [chunk_id]})
 
 
 # Arabic test inputs stay escaped so source code and comments remain English.
@@ -27,7 +32,16 @@ class RecordingGeneration(FakeGeneration):
                 "chat_history": list(chat_history or []),
             }
         )
-        return self.answer
+        # Return a valid JSON answer that cites the first available chunk in prompt.
+        import re
+        ids = [int(m) for m in re.findall(r"SOURCE CHUNK ID: (\d+)", prompt)]
+        if ids:
+            return type(self.result)(
+                text=json.dumps({"answer": "Here is the answer.", "citation_chunk_ids": [ids[0]]}),
+                finish_reason="STOP",
+                truncated=False,
+            )
+        return self.result
 
 
 def make_controller(documents, shared_parser, generation):
@@ -60,7 +74,7 @@ async def test_arabic_question_selects_arabic_instructions():
     )
 
     await controller.answer_rag_question(
-        FakeProject(), ARABIC_QUERY, generation_id="test-gen"
+        FakeProject(), ARABIC_QUERY, generation_id="test-gen", department_id=1
     )
 
     call = generation.calls[0]
@@ -69,7 +83,7 @@ async def test_arabic_question_selects_arabic_instructions():
         expected_prompt(
             "ar",
             "document_prompt",
-            {"doc_num": 1, "chunk_text": ENGLISH_DOCUMENT},
+            {"doc_num": 1, "chunk_id": 1, "chunk_text": ENGLISH_DOCUMENT},
         )
     )
     assert call["prompt"].endswith(
@@ -88,7 +102,7 @@ async def test_english_question_selects_english_instructions():
     )
 
     await controller.answer_rag_question(
-        FakeProject(), ENGLISH_QUERY, generation_id="test-gen"
+        FakeProject(), ENGLISH_QUERY, generation_id="test-gen", department_id=1
     )
 
     call = generation.calls[0]
@@ -109,7 +123,7 @@ async def test_arabic_question_with_english_documents_uses_arabic_instructions()
     )
 
     await controller.answer_rag_question(
-        FakeProject(), ARABIC_QUERY, generation_id="test-gen"
+        FakeProject(), ARABIC_QUERY, generation_id="test-gen", department_id=1
     )
 
     call = generation.calls[0]
@@ -128,7 +142,7 @@ async def test_english_question_with_arabic_documents_uses_english_instructions(
     )
 
     await controller.answer_rag_question(
-        FakeProject(), ENGLISH_QUERY, generation_id="test-gen"
+        FakeProject(), ENGLISH_QUERY, generation_id="test-gen", department_id=1
     )
 
     call = generation.calls[0]
@@ -158,7 +172,7 @@ async def test_refusal_message_uses_question_language(query, language, documents
     controller = make_controller(documents, shared_parser, generation)
 
     result = await controller.answer_rag_question(
-        FakeProject(), query, generation_id="test-gen"
+        FakeProject(), query, generation_id="test-gen", department_id=1
     )
 
     assert result.low_confidence is True
@@ -185,10 +199,10 @@ async def test_concurrent_questions_keep_their_own_language():
 
     await asyncio.gather(
         arabic_controller.answer_rag_question(
-            FakeProject(), ARABIC_QUERY, generation_id="test-gen-ar"
+            FakeProject(), ARABIC_QUERY, generation_id="test-gen-ar", department_id=1
         ),
         english_controller.answer_rag_question(
-            FakeProject(), ENGLISH_QUERY, generation_id="test-gen-en"
+            FakeProject(), ENGLISH_QUERY, generation_id="test-gen-en", department_id=1
         ),
     )
 

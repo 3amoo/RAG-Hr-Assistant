@@ -7,7 +7,7 @@ from typing import List, Union
 
 import cohere
 from cohere.types.message import ChatbotMessage, SystemMessage, UserMessage
-
+from ..LLMModels import GenerationResult, normalize_finish_reason, is_truncated_finish_reason
 from ..LLMEnums import CoHereEnums, DocumentTypeEnum
 from ..LLMInterface import LLMInterface
 
@@ -115,11 +115,36 @@ class CoHereProvider(LLMInterface):
             self.logger.exception("Error while generating text with CoHere")
             return None
 
-        if not response or not response.text:
-            self.logger.error("Error while generating text with CoHere")
+
+        if not response:
+            self.logger.error("Error while generating text with Cohere")
             return None
 
-        return response.text
+        finish_reason = getattr(response, "finish_reason", None)
+        if finish_reason is None:
+            meta = getattr(response, "meta", None)
+            finish_reason = getattr(meta, "finish_reason", None) if meta else None
+
+        finish_reason = normalize_finish_reason(finish_reason)
+        truncated = is_truncated_finish_reason(finish_reason)
+        text = getattr(response, "text", None) or ""
+
+        if truncated:
+            self.logger.warning(
+                "Cohere generation reached its output limit (model=%s, max_tokens=%s)",
+                self.generation_model_id,
+                max_output_tokens,
+            )
+
+        if not text and not truncated:
+            self.logger.error("Cohere returned no text")
+            return None
+
+        return GenerationResult(
+            text=text,
+            finish_reason=finish_reason,
+            truncated=truncated,
+        )
 
     async def embed_text(self, text: Union[str, List[str]], document_type: str = None):
         if not self.client:

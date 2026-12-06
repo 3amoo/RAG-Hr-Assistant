@@ -2,7 +2,7 @@
 # Import Libs
 # ======================================================
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # ======================================================
 # Func.
@@ -12,7 +12,7 @@ from pydantic import BaseModel
 # ======================================================
 
 class Citation(BaseModel):
-    chunk_id: int | None = None
+    chunk_id: int
     asset_name: str | None = None
     doc_type: str | None = None
     page: int | None = None
@@ -23,6 +23,7 @@ class Citation(BaseModel):
 
 class RagAnswer(BaseModel):
     answer: str
-    citations: list[Citation] = []
-    low_confidence: bool = False
+    citations: list[Citation] = Field(default_factory=list)
+    low_confidence: bool | None = None
+    confidence_reason: str | None = None
     upstream_error: str | None = None
