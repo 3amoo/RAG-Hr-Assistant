@@ -472,6 +472,9 @@ class PGVectorProvider(VectorDBInterface):
         else:
             raise ValueError(f"Unsupported pgvector distance method: {self.distance_method}")
 
+        # Read the active generation from projects in the same SQL statement
+        # as retrieval. This avoids using a generation ID that became stale
+        # while a reset was activating its replacement generation.
         query = sql_text(
             f"""
             SELECT
@@ -480,18 +483,21 @@ class PGVectorProvider(VectorDBInterface):
                 v.{PgVectorTableSchemeEnums.CHUNK_ID.value} AS chunk_id,
                 v.{PgVectorTableSchemeEnums.METADATA.value} AS doc_metadata
             FROM {table} AS v
+            JOIN projects AS p
+                ON p.project_id = :project_id
             JOIN chunks AS c
-            ON c.chunk_id = v.{PgVectorTableSchemeEnums.CHUNK_ID.value}
+                ON c.chunk_id = v.{PgVectorTableSchemeEnums.CHUNK_ID.value}
             JOIN assets AS a
-            ON a.asset_id = c.chunk_asset_id
-            WHERE v.{PgVectorTableSchemeEnums.GENERATION_ID.value} = :generation_id
-            AND c.chunk_project_id = :project_id
-            AND a.asset_project_id = :project_id
+                ON a.asset_id = c.chunk_asset_id
+            WHERE v.{PgVectorTableSchemeEnums.GENERATION_ID.value}
+                    = p.active_generation_id
+            AND c.chunk_project_id = p.project_id
+            AND a.asset_project_id = p.project_id
             AND c.chunk_retired_at IS NULL
             AND c.chunk_batch_id IS NULL
             AND (
-                    a.department_id = :department_id
-                    OR (a.department_id IS NULL AND a.is_general IS TRUE)
+                a.department_id = :department_id
+                OR (a.department_id IS NULL AND a.is_general IS TRUE)
             )
             ORDER BY {order_expr} ASC
             LIMIT :limit
@@ -501,7 +507,6 @@ class PGVectorProvider(VectorDBInterface):
         params = {
             "vector": vector_value,
             "limit": int(limit),
-            "generation_id": str(generation_id),
             "project_id": int(project_id),
             "department_id": int(department_id),
         }

@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import pytest
 import tasks.file_processing as fp
-from src.controllers.ProcessController import Document, ProcessController
+from controllers.ProcessController import Document, ProcessController
 
 class _Task:
     def __init__(self):
