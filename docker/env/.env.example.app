@@ -42,6 +42,7 @@ LLM_REQUEST_TIMEOUT_SECONDS=30
 
 VECTOR_DB_DISTANCE_METHOD="cosine"
 VECTOR_DB_PGVEC_INDEX_THRESHOLD=100
+VECTOR_DB_PGVEC_HNSW_EF_SEARCH=40
 
 # ========================= Template Config =========================
 PRIMARY_LANG="en"

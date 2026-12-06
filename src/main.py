@@ -81,6 +81,7 @@ async def startup_span():
         distance_method=settings.VECTOR_DB_DISTANCE_METHOD,
         default_vector_size=settings.EMBEDDING_MODEL_SIZE,
         index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
+        hnsw_ef_search=settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH,
     )
     await app.vectordb_client.connect()
 

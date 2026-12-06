@@ -8,6 +8,7 @@ def test_security_and_retrieval_defaults(monkeypatch):
         "API_KEY",
         "METRICS_PATH",
         "MIN_RETRIEVAL_SCORE",
+        "VECTOR_DB_PGVEC_HNSW_EF_SEARCH",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -18,3 +19,12 @@ def test_security_and_retrieval_defaults(monkeypatch):
     assert settings.MIN_RETRIEVAL_SCORE == 0.25
     assert settings.FLOWER_AUTH_USER == "admin"
     assert settings.LLM_REQUEST_TIMEOUT_SECONDS == 30.0
+    assert settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH == 40
+
+
+def test_hnsw_ef_search_can_be_configured(monkeypatch):
+    monkeypatch.setenv("VECTOR_DB_PGVEC_HNSW_EF_SEARCH", "80")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH == 80

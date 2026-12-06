@@ -79,3 +79,54 @@ async def test_search_uses_database_active_generation_not_stale_argument(monkeyp
     assert params["project_id"] == 1
     assert params["department_id"] == 2
     assert params["limit"] == 5
+
+
+@pytest.mark.parametrize(
+    ("limit", "expected_value"),
+    [
+        (10, "64"),
+        (90, "90"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_search_applies_configured_hnsw_ef_search(
+    monkeypatch, limit, expected_value
+):
+    session = _Session()
+    provider = PGVectorProvider(
+        db_client=_DbClient(session),
+        distance_method="cosine",
+        hnsw_ef_search=64,
+    )
+
+    async def collection_exists(*, collection_name):
+        return True
+
+    monkeypatch.setattr(
+        provider,
+        "is_collection_existed",
+        collection_exists,
+    )
+
+    results = await provider.search_by_vector(
+        collection_name="vectors_1024_1",
+        vector=[0.1, 0.2],
+        limit=limit,
+        generation_id="generation-id",
+        project_id=1,
+        department_id=2,
+    )
+
+    assert results == []
+    assert len(session.executed) == 2
+
+    config_sql, config_params = session.executed[0]
+
+    assert "set_config('hnsw.ef_search'" in config_sql
+    assert config_params == {"value": expected_value}
+
+    search_sql, search_params = session.executed[1]
+
+    assert "JOIN projects AS p" in search_sql
+    assert search_params["project_id"] == 1
+    assert search_params["department_id"] == 2

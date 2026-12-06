@@ -55,13 +55,21 @@ def _quote_ident(name: str) -> str:
 
 class PGVectorProvider(VectorDBInterface):
 
-    def __init__(self, db_client, default_vector_size: int = 786,
-                       distance_method: str = None, index_threshold: int=100):
-
+    def __init__(
+        self,
+        db_client,
+        default_vector_size: int = 786,
+        distance_method: str = None,
+        index_threshold: int = 100,
+        hnsw_ef_search: int = 40,
+    ):
         self.db_client = db_client
         self.default_vector_size = default_vector_size
 
         self.index_threshold = index_threshold
+        self.hnsw_ef_search = int(hnsw_ef_search)
+        if not 1 <= self.hnsw_ef_search <= 1000:
+            raise ValueError("hnsw_ef_search must be between 1 and 1000")
 
         if distance_method == DistanceMethodEnums.COSINE.value:
             distance_method = PgVectorDistanceMethodEnums.COSINE.value
