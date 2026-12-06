@@ -1,9 +1,7 @@
 from types import SimpleNamespace
-
 import pytest
-
 import tasks.file_processing as fp
-
+from src.controllers.ProcessController import Document, ProcessController
 
 class _Task:
     def __init__(self):
@@ -18,8 +16,8 @@ class _Task:
 def harness(monkeypatch):
     def _install(assets, engine_fails=False):
         state = SimpleNamespace(
-            reset_collections=[], reset_chunks=[], inserted=[], status_updates=[],
-            disconnects=[],
+            reset_collections=[], reset_chunks=[], inserted=[], staged=[],
+            status_updates=[], disconnects=[],
         )
 
         class _Engine:
@@ -36,8 +34,12 @@ def harness(monkeypatch):
 
         async def _setup_utils():
             return (
-                _Engine(), object(), object(), object(),
-                object(), object(), _VectorDB(), object(),
+                _Engine(),
+                object(),  # db_client
+                object(),  # generation_client
+                SimpleNamespace(embedding_size=1024),  # embedding_client
+                _VectorDB(),
+                object(),  # template_parser
             )
 
         monkeypatch.setattr(fp, "get_setup_utils", _setup_utils)
@@ -121,6 +123,18 @@ def harness(monkeypatch):
             async def insert_many_chunks(self, chunks):
                 state.inserted.append(list(chunks))
                 return len(chunks)
+            async def insert_new_chunks(self, chunks):
+                state.inserted.append(list(chunks))
+                return {
+                    "inserted": len(chunks),
+                    "skipped_duplicates": 0,
+                }
+            async def insert_staged_chunks(self, chunks, batch_size=100):
+                state.staged.append(list(chunks))
+                return {
+                    "inserted": len(chunks),
+                    "skipped_duplicates": 0,
+                }
 
         monkeypatch.setattr(fp, "ChunkModel", _ChunkModel)
 
@@ -130,7 +144,8 @@ def harness(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_bad_file_is_skipped_and_good_file_is_processed(harness):
+async def test_reset_is_all_or_nothing_when_a_file_fails(harness):
+    """Safe reset (Task 3.4): a bad file must NOT stage chunks or touch active index."""
     state, task = harness(
         [
             SimpleNamespace(asset_id=1, asset_name="good.txt"),
@@ -138,33 +153,51 @@ async def test_bad_file_is_skipped_and_good_file_is_processed(harness):
         ]
     )
 
+    with pytest.raises(RuntimeError, match="could not be processed"):
+        await fp._process_project_files(
+            task, project_id=1, file_id=None, chunk_size=100, overlap_size=20, do_reset=1,
+            index_batch_id="00000000-0000-0000-0000-000000000001",
+        )
+
+    # No staged insert, no destructive reset of active index/chunks.
+    assert state.staged == []
+    assert state.inserted == []
+    assert state.reset_collections == []
+    assert state.reset_chunks == []
+
+
+@pytest.mark.asyncio
+async def test_reset_stages_chunks_without_deleting_active_index(harness):
+    state, task = harness([SimpleNamespace(asset_id=1, asset_name="good.txt")])
+
     result = await fp._process_project_files(
-        task, project_id=1, file_id=None, chunk_size=100, overlap_size=20, do_reset=1
+        task, project_id=1, file_id=None, chunk_size=100, overlap_size=20, do_reset=1,
+        index_batch_id="00000000-0000-0000-0000-000000000001",
     )
 
     assert result["processed_files"] == 1
     assert result["inserted_chunks"] == 1
-    assert [item["file_id"] for item in result["skipped_files"]] == ["bad.pdf"]
-    assert "corrupt PDF" in result["skipped_files"][0]["reason"]
-    assert state.reset_collections == ["vectors_1024_1"]
-    assert state.reset_chunks == [1]
-    assert len(state.inserted[0]) == 1
+    assert result["skipped_files"] == []
+    assert result["index_batch_id"] == "00000000-0000-0000-0000-000000000001"
+    assert len(state.staged) == 1
+    assert state.staged[0][0].chunk_batch_id is not None
+    # Active index/chunks must NOT be deleted during staging.
+    assert state.reset_collections == []
+    assert state.reset_chunks == []
+    assert state.inserted == []
 
 
 @pytest.mark.asyncio
-async def test_all_bad_files_do_not_reset_existing_data(harness):
-    state, task = harness([SimpleNamespace(asset_id=2, asset_name="bad.pdf")])
+async def test_non_reset_inserts_normally(harness):
+    state, task = harness([SimpleNamespace(asset_id=1, asset_name="good.txt")])
 
     result = await fp._process_project_files(
-        task, project_id=1, file_id=None, chunk_size=100, overlap_size=20, do_reset=1
+        task, project_id=1, file_id=None, chunk_size=100, overlap_size=20, do_reset=0,
     )
 
-    assert result["processed_files"] == 0
-    assert result["inserted_chunks"] == 0
-    assert len(result["skipped_files"]) == 1
-    assert state.reset_collections == []
-    assert state.reset_chunks == []
-    assert state.inserted == [[]]
+    assert result["inserted_chunks"] == 1
+    assert len(state.inserted) == 1
+    assert state.staged == []
 
 
 
@@ -181,3 +214,201 @@ async def test_vector_disconnect_runs_even_if_engine_dispose_fails(harness):
     )
 
     assert state.disconnects == [True]
+
+
+
+@pytest.fixture
+def process_controller():
+    return ProcessController(project_id="test-project")
+
+
+def make_page(text, page=None):
+    metadata = {}
+    if page is not None:
+        metadata["page"] = page
+
+    return Document(
+        page_content=text,
+        metadata=metadata,
+    )
+
+
+def test_sentence_continuing_across_pages_stays_together(process_controller):
+    pages = [
+        make_page("The employee is entitled to", 1),
+        make_page("annual leave each year.", 2),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="leave_policy.pdf",
+        chunk_size=100,
+        overlap_size=10,
+    )
+
+    assert len(chunks) == 1
+    assert chunks[0].page_content == (
+        "The employee is entitled to\n\nannual leave each year."
+    )
+    assert chunks[0].metadata["source"] == "leave_policy.pdf"
+    assert chunks[0].metadata["page"] == 1
+    assert chunks[0].metadata["page_end"] == 2
+
+
+def test_chunk_within_one_page_has_no_page_end(process_controller):
+    pages = [
+        make_page("First page content.", 1),
+        make_page("Second page content.", 2),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="policy.pdf",
+        chunk_size=21,
+        overlap_size=0,
+    )
+
+    first_chunk = next(
+        chunk for chunk in chunks
+        if "First page content." in chunk.page_content
+    )
+
+    assert first_chunk.metadata["page"] == 1
+    assert "page_end" not in first_chunk.metadata
+
+
+def test_one_page_pdf_preserves_page_metadata(process_controller):
+    pages = [
+        make_page("Employee attendance policy.", 1),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="attendance.pdf",
+        chunk_size=100,
+        overlap_size=10,
+    )
+
+    assert len(chunks) == 1
+    assert chunks[0].page_content == "Employee attendance policy."
+    assert chunks[0].metadata["page"] == 1
+    assert "page_end" not in chunks[0].metadata
+
+
+def test_empty_page_between_populated_pages(process_controller):
+    pages = [
+        make_page("First page text.", 1),
+        make_page("", 2),
+        make_page("Third page text.", 3),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="policy.pdf",
+        chunk_size=100,
+        overlap_size=0,
+    )
+
+    assert len(chunks) == 1
+    assert chunks[0].page_content == "First page text.\n\nThird page text."
+    assert chunks[0].metadata["page"] == 1
+    assert chunks[0].metadata["page_end"] == 3
+
+
+def test_empty_document_returns_empty_list(process_controller):
+    pages = [
+        make_page("", 1),
+        make_page("   ", 2),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="empty.pdf",
+    )
+
+    assert chunks == []
+
+
+def test_txt_without_page_metadata(process_controller):
+    pages = [
+        make_page("First paragraph."),
+        make_page("Second paragraph."),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="policy.txt",
+        chunk_size=100,
+        overlap_size=10,
+    )
+
+    assert len(chunks) == 1
+    assert "First paragraph." in chunks[0].page_content
+    assert "Second paragraph." in chunks[0].page_content
+    assert chunks[0].metadata["source"] == "policy.txt"
+    assert "page" not in chunks[0].metadata
+    assert "page_end" not in chunks[0].metadata
+
+
+@pytest.mark.parametrize(
+    "chunk_size, overlap_size",
+    [
+        (1, 0),
+        (2, 0),
+        (5, 2),
+        (10, 9),
+        (10, 20),
+        (10, -1),
+    ],
+)
+def test_small_chunk_sizes_and_overlap_are_safe(
+    process_controller,
+    chunk_size,
+    overlap_size,
+):
+    text = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+    spans = process_controller._split_text_spans(
+        text,
+        chunk_size,
+        overlap_size,
+    )
+
+    assert spans
+    assert all(start < end for start, end, _ in spans)
+    assert all(chunk for _, _, chunk in spans)
+
+    # Every returned span must refer to the original text.
+    for start, end, chunk in spans:
+        assert 0 <= start < end <= len(text)
+        assert text[start:end].strip() == chunk
+
+    # The splitting process must cover the complete source text.
+    assert spans[0][0] == 0
+    assert spans[-1][1] == len(text)
+
+
+def test_split_text_spans_handles_empty_text(process_controller):
+    assert process_controller._split_text_spans("", 100, 10) == []
+    assert process_controller._split_text_spans(None, 100, 10) == []
+
+
+def test_chunk_crossing_multiple_pages_has_correct_page_range(
+    process_controller,
+):
+    pages = [
+        make_page("First section.", 1),
+        make_page("Second section.", 2),
+        make_page("Third section.", 3),
+    ]
+
+    chunks = process_controller.process_file_content(
+        pages,
+        file_id="multi_page.pdf",
+        chunk_size=100,
+        overlap_size=0,
+    )
+
+    assert len(chunks) == 1
+    assert chunks[0].metadata["page"] == 1
+    assert chunks[0].metadata["page_end"] == 3
