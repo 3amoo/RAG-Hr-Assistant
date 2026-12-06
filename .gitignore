@@ -54,7 +54,6 @@ docker/env/.env.*
 src/assets/
 assets/files/
 assets/database/
-qdrant_db/
 celerybeat/
 *.log
 *.log.*
@@ -85,8 +84,6 @@ postgres_data/
 pgvector_data/
 
 # Vector DB / Celery / Beat runtime state
-qdrant/
-qdrant_storage/
 celerybeat-schedule
 celerybeat-schedule.*
 *.pid
@@ -124,3 +121,6 @@ id_ed25519*
 credentials.json
 service-account*.json
 
+RAG_HR_ASSISTANT_INDEPENDENT_FINAL_REPORT.md
+.gitignore
+RAG_HR_ASSISTANT_FINAL_IMPLEMENTATION_GUIDE.md

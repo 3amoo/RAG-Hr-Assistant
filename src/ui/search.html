@@ -14,6 +14,13 @@
 
       <form id="search-form">
         <label class="field">
+          <span>القسم</span>
+          <select id="search-department" required>
+            <option value="">جارٍ تحميل الأقسام...</option>
+          </select>
+        </label>
+
+        <label class="field">
           <span>نص البحث</span>
           <textarea id="search-text" name="text" maxlength="1024" placeholder="اكتب سؤالك أو كلمة بحث..."></textarea>
           <small id="text-counter" class="settings-hint">0 / 1024</small>
@@ -39,7 +46,7 @@
     import { initSearch } from "./js/search.js";
 
     renderChrome("search");
-    initSearch();
+    await initSearch();
   </script>
 </body>
 </html>

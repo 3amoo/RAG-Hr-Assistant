@@ -1,5 +1,5 @@
 // Handles the question form and renders grounded answers with citations.
-import { answer } from "./common.js";
+import { answer, getSettings, populateDepartmentSelect } from "./common.js";
 
 let form;
 let textInput;
@@ -7,6 +7,8 @@ let limitInput;
 let counter;
 let submitButton;
 let resultArea;
+let departmentSelect;
+let newConversationButton;
 
 // Creates a DOM element with an optional class name and text content.
 function el(tag, className, text) {
@@ -14,6 +16,22 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function getConversationStorageKey(departmentId) {
+  const { projectId } = getSettings();
+  return `ragConversation:${projectId}:${departmentId}`;
+}
+
+function getCurrentConversationId(departmentId) {
+  return localStorage.getItem(getConversationStorageKey(departmentId));
+}
+
+function saveCurrentConversationId(departmentId, conversationId) {
+  localStorage.setItem(
+    getConversationStorageKey(departmentId),
+    String(conversationId)
+  );
 }
 
 // Keeps the visible character count in sync with the textarea.
@@ -125,35 +143,64 @@ async function runAsk() {
     return;
   }
 
-  const parsedLimit = Number.parseInt(limitInput.value, 10);
-  const limit = Number.isInteger(parsedLimit) && parsedLimit >= 1 ? parsedLimit : 5;
-
-  submitButton.disabled = true;
-  showLoading();
-
-  const result = await answer(text, limit);
-
-  if (result.error) {
-    showAlert("error", result.error);
-  } else if (result.data?.signal === "rag_answer_success") {
-    showSuccess(result.data);
-  } else if (result.data?.signal === "rag_answer_refused") {
-    showRefused();
-  } else {
-    showUnknownSignal(result.data?.signal);
+  const departmentId = Number(departmentSelect.value);
+  if (!Number.isInteger(departmentId) || departmentId < 1) {
+    showAlert("info", "اختر القسم أولًا.");
+    return;
   }
 
-  submitButton.disabled = false;
+  const parsedLimit = Number.parseInt(limitInput.value, 10);
+  const limit = Number.isInteger(parsedLimit) && parsedLimit >= 1 ? parsedLimit : 5;
+  const conversationId = getCurrentConversationId(departmentId);
+
+  submitButton.disabled = true;
+  newConversationButton.disabled = true;
+  showLoading();
+
+  try {
+    const result = await answer(text, limit, departmentId, conversationId);
+
+    const returnedConversationId = result.data?.conversation_id;
+    if (returnedConversationId) {
+      saveCurrentConversationId(departmentId, returnedConversationId);
+    }
+
+    if (result.error) {
+      showAlert("error", result.error);
+    } else if (result.data?.signal === "rag_answer_success") {
+      showSuccess(result.data);
+    } else if (result.data?.signal === "rag_answer_refused") {
+      showRefused();
+    } else {
+      showUnknownSignal(result.data?.signal);
+    }
+  } finally {
+    submitButton.disabled = false;
+    newConversationButton.disabled = false;
+  }
 }
 
 // Wires up the form and its keyboard shortcut.
-export function initAsk() {
+export async function initAsk() {
   form = document.getElementById("ask-form");
   textInput = document.getElementById("ask-text");
   limitInput = document.getElementById("ask-limit");
   counter = document.getElementById("text-counter");
   submitButton = document.getElementById("ask-button");
   resultArea = document.getElementById("ask-result");
+  departmentSelect = document.getElementById("ask-department");
+  newConversationButton = document.getElementById("new-conversation-button");
+
+  submitButton.disabled = true;
+  newConversationButton.disabled = true;
+  const loaded = await populateDepartmentSelect(departmentSelect);
+  if (!loaded) {
+    showAlert("error", "تعذر تحميل الأقسام. الإرسال معطل حتى تختار قسمًا صالحًا.");
+    return;
+  }
+
+  submitButton.disabled = false;
+  newConversationButton.disabled = false;
 
   updateCounter();
   textInput.addEventListener("input", updateCounter);
@@ -163,5 +210,15 @@ export function initAsk() {
   });
   textInput.addEventListener("keydown", (event) => {
     if (event.ctrlKey && event.key === "Enter") form.requestSubmit();
+  });
+
+  newConversationButton.addEventListener("click", () => {
+    const departmentId = Number(departmentSelect.value);
+    if (!Number.isInteger(departmentId) || departmentId < 1) {
+      showAlert("info", "اختر القسم أولًا.");
+      return;
+    }
+    localStorage.removeItem(getConversationStorageKey(departmentId));
+    showAlert("info", "ستبدأ محادثة جديدة مع سؤالك التالي.");
   });
 }

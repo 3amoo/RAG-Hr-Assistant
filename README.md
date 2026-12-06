@@ -1,7 +1,7 @@
 # RAG-Hr-Assistant
 
 Retrieval-Augmented Generation (RAG) service for HR policy documents. Upload
-PDF or TXT policies, index them into PostgreSQL (pgvector) or Qdrant, and ask
+PDF or TXT policies, index them into PostgreSQL (pgvector), and ask
 questions that are answered from the indexed content using OpenAI or Cohere.
 
 > **Status:** the v1 policy copilot is implemented: ingestion, chunking,
@@ -15,7 +15,7 @@ questions that are answered from the indexed content using OpenAI or Cohere.
 - Overlap-aware chunking that preserves `source` and `page` metadata.
 - Embeddings and generation through OpenAI, Cohere, or Google Gemini, selected
   by a provider factory.
-- Vector storage in PostgreSQL + pgvector (default) or Qdrant. Collections are
+- Vector storage in PostgreSQL + pgvector. Collections are
   named `vectors_<embedding_size>_<project_id>` for both backends.
 - Semantic search and RAG answers with English and Arabic prompt templates.
 - **Cited answers:** every grounded answer returns citations with chunk ID,
@@ -77,7 +77,7 @@ no public demo endpoint.
 ## Quick start with Docker
 
 The Compose stack runs FastAPI, Celery worker/beat, Flower, PostgreSQL with
-pgvector, Qdrant, RabbitMQ, Redis, Nginx, Prometheus and Grafana.
+pgvector, RabbitMQ, Redis, Nginx, Prometheus and Grafana.
 
 ```bash
 cd docker
@@ -104,7 +104,6 @@ Useful URLs:
 | RabbitMQ management | <http://localhost:15672> |
 | Grafana | <http://localhost:3000> |
 | Prometheus | <http://localhost:9090> |
-| Qdrant | <http://localhost:6333/dashboard> |
 
 Migrations run automatically from `docker/minihr/entrypoint.sh` before the API
 starts.
@@ -150,8 +149,7 @@ files live in `assets/sample-data/` and are ignored by git; pass `--force` to
 the generator to overwrite them.
 
 See [docs/void-linux.md](docs/void-linux.md) for the full native setup,
-including PostgreSQL, Redis, migrations, Celery, and the Qdrant alternative to
-pgvector.
+including PostgreSQL, Redis, migrations, Celery, and pgvector.
 
 ## Configuration
 
@@ -167,7 +165,6 @@ Key settings:
 - `METRICS_PATH`: Prometheus endpoint path (default `/metrics`).
 - `GENERATION_BACKEND` / `EMBEDDING_BACKEND`: `OPENAI`, `COHERE`, or `GEMINI`.
   `GEMINI_API_KEY` is required when either backend is `GEMINI`.
-- `VECTOR_DB_BACKEND`: `PGVECTOR` or `QDRANT`.
 - `POSTGRES_*`: relational database connection.
 - `MIN_RETRIEVAL_SCORE`: lowest accepted cosine similarity (default `0.25`).
 - `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND`: task queue endpoints.
@@ -185,7 +182,7 @@ src/
   controllers/            Upload, chunking, RAG orchestration
   models/                 SQLAlchemy models, DAOs, answer/citation models
   stores/llm/             OpenAI/Cohere/Gemini providers and prompt templates
-  stores/vectordb/        Qdrant and pgvector providers
+  stores/vectordb/        Pgvector providers
   tasks/                  Celery tasks
   utils/                  Metrics and idempotency helpers
   ui/                     Plain HTML/CSS/JS local UI

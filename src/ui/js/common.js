@@ -89,25 +89,65 @@ export function getIndexInfo() {
 }
 
 // POST /api/v1/nlp/index/search/{project_id}
-export function search(text, limit = 5) {
+export function search(text, limit = 5, departmentId) {
   return apiFetch(`/api/v1/nlp/index/search/${getSettings().projectId}`, {
     method: "POST",
-    json: { text, limit },
+    json: { text, limit, department_id: Number(departmentId) },
   });
 }
 
 // POST /api/v1/nlp/index/answer/{project_id}
-export function answer(text, limit = 5) {
+export function answer(text, limit = 5, departmentId, conversationId = null) {
   return apiFetch(`/api/v1/nlp/index/answer/${getSettings().projectId}`, {
     method: "POST",
-    json: { text, limit },
+    json: {
+      text,
+      limit,
+      department_id: Number(departmentId),
+      conversation_id: conversationId,
+    },
   });
 }
 
+export function getDepartments() {
+  return apiFetch("/api/v1/data/departments");
+}
+
+export async function populateDepartmentSelect(
+  selectElement,
+  { includeGeneral = false } = {}
+) {
+  selectElement.replaceChildren(new Option("اختر القسم", ""));
+
+  const result = await getDepartments();
+  if (!result.ok || !Array.isArray(result.data?.departments)) {
+    selectElement.replaceChildren(new Option("تعذر تحميل الأقسام", ""));
+    return false;
+  }
+
+  for (const department of result.data.departments) {
+    selectElement.add(
+      new Option(department.name, String(department.department_id))
+    );
+  }
+
+  if (includeGeneral) {
+    selectElement.add(new Option("عام — مشترك بين كل الأقسام", "general"));
+  }
+
+  return true;
+}
+
 // POST /api/v1/data/upload/{project_id} — multipart field "file".
-export function uploadFile(file) {
+export function uploadFile(file, { departmentId = null, isGeneral = false } = {}) {
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("is_general", String(isGeneral));
+
+  if (departmentId !== null) {
+    formData.append("department_id", String(departmentId));
+  }
+
   return apiFetch(`/api/v1/data/upload/${getSettings().projectId}`, {
     method: "POST",
     formData,

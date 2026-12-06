@@ -23,7 +23,6 @@ build/
 # Runtime data
 assets/
 src/assets/
-qdrant_db/
 celerybeat/
 *.log
 

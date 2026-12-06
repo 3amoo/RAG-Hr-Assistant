@@ -27,3 +27,6 @@ jobs:
 
       - name: Run offline tests
         run: .venv/bin/python -m pytest -q tests
+
+      - name: Run offline evaluation
+        run: .venv/bin/python evals/run_eval.py

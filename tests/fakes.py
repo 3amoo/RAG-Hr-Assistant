@@ -1,4 +1,5 @@
 from models.db_schemes import RetrievedDocument
+from stores.llm.LLMModels import GenerationResult
 
 
 class FakeEnums:
@@ -8,8 +9,15 @@ class FakeEnums:
 class FakeGeneration:
     enums = FakeEnums()
 
-    def __init__(self, answer="Here is the answer."):
-        self.answer = answer
+    def __init__(self, answer="Here is the answer.", *, finish_reason="STOP", truncated=False):
+        if isinstance(answer, GenerationResult):
+            self.result = answer
+        else:
+            self.result = GenerationResult(
+                text=answer,
+                finish_reason=finish_reason,
+                truncated=truncated,
+            )
 
     def process_text(self, text):
         return text
@@ -18,7 +26,7 @@ class FakeGeneration:
         return {"role": role, "content": prompt}
 
     async def generate_text(self, prompt, chat_history=None):
-        return self.answer
+        return self.result
 
 
 class FakeEmbedding:
@@ -35,17 +43,27 @@ class FakeVectorDB:
         self.documents = documents
         self.search_calls = []
 
-    async def search_by_vector(self, collection_name, vector, limit, generation_id=None):
+    async def search_by_vector(
+        self,
+        collection_name,
+        vector,
+        limit,
+        generation_id=None,
+        project_id=None,
+        department_id=None,
+    ):
         self.search_calls.append(
             {
                 "collection_name": collection_name,
                 "vector": vector,
                 "limit": limit,
                 "generation_id": generation_id,
+                "project_id": project_id,
+                "department_id": department_id,
             }
         )
         return self.documents[:limit]
-    
+
     async def delete_generation_vectors(self, collection_name: str, generation_id):
         return 0
 
@@ -61,4 +79,3 @@ def document(text, score, chunk_id=1, metadata=None):
         chunk_id=chunk_id,
         metadata=metadata or {},
     )
-

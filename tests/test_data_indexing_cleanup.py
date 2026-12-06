@@ -35,8 +35,12 @@ async def test_progress_bar_closed_when_paging_loop_raises(monkeypatch):
 
     async def _setup_utils():
         return (
-            _Engine(), object(), object(), object(), object(),
-            SimpleNamespace(embedding_size=1024), _VectorDB(), object(),
+            _Engine(),
+            object(),  # db_client
+            object(),  # generation_client
+            SimpleNamespace(embedding_size=1024),  # embedding_client
+            _VectorDB(),
+            object(),  # template_parser
         )
 
     monkeypatch.setattr(di, "get_setup_utils", _setup_utils)
@@ -91,11 +95,15 @@ async def test_progress_bar_closed_when_paging_loop_raises(monkeypatch):
         async def create_instance(cls, db_client):
             return cls()
 
-        async def get_total_chunks_count(self, project_id):
+        async def get_total_chunks_count(
+            self, project_id, max_chunk_id=None, index_batch_id=None
+        ):
             return 1
 
         async def get_project_chunks(self, **kwargs):
             raise RuntimeError("paging failed")
+        async def get_max_chunk_id(self, project_id, index_batch_id=None):
+            return 1
 
     monkeypatch.setattr(di, "ChunkModel", _ChunkModel)
 

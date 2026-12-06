@@ -6,7 +6,7 @@ from celery import Celery
 from helpers.config import get_settings
 
 from stores.llm.LLMProviderFactory import LLMProviderFactory
-from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
+from stores.vectordb.providers.PGVectorProvider import PGVectorProvider
 from stores.llm.templates.template_parser import TemplateParser
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -39,20 +39,27 @@ async def get_setup_utils():
     )
 
     llm_provider_factory = LLMProviderFactory(settings)
-    vectordb_provider_factory = VectorDBProviderFactory(config=settings, db_client=db_client)
 
-    # generation client
-    generation_client = llm_provider_factory.create(provider=settings.GENERATION_BACKEND)
-    generation_client.set_generation_model(model_id = settings.GENERATION_MODEL_ID)
+    generation_client = llm_provider_factory.create(
+        provider=settings.GENERATION_BACKEND
+    )
+    generation_client.set_generation_model(
+        model_id=settings.GENERATION_MODEL_ID
+    )
 
-    # embedding client
-    embedding_client = llm_provider_factory.create(provider=settings.EMBEDDING_BACKEND)
-    embedding_client.set_embedding_model(model_id=settings.EMBEDDING_MODEL_ID,
-                                             embedding_size=settings.EMBEDDING_MODEL_SIZE)
-    
-    # vector db client
-    vectordb_client = vectordb_provider_factory.create(
-        provider=settings.VECTOR_DB_BACKEND
+    embedding_client = llm_provider_factory.create(
+        provider=settings.EMBEDDING_BACKEND
+    )
+    embedding_client.set_embedding_model(
+        model_id=settings.EMBEDDING_MODEL_ID,
+        embedding_size=settings.EMBEDDING_MODEL_SIZE,
+    )
+
+    vectordb_client = PGVectorProvider(
+        db_client=db_client,
+        distance_method=settings.VECTOR_DB_DISTANCE_METHOD,
+        default_vector_size=settings.EMBEDDING_MODEL_SIZE,
+        index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
     )
     await vectordb_client.connect()
 
@@ -61,8 +68,14 @@ async def get_setup_utils():
         default_language=settings.DEFAULT_LANG,
     )
 
-    return (db_engine, db_client, llm_provider_factory, vectordb_provider_factory,
-            generation_client, embedding_client, vectordb_client, template_parser)
+    return (
+        db_engine,
+        db_client,
+        generation_client,
+        embedding_client,
+        vectordb_client,
+        template_parser,
+    )
 
 # Create Celery application instance
 celery_app = Celery(

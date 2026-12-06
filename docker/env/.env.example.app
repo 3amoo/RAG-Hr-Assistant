@@ -8,7 +8,7 @@ METRICS_PATH="/metrics"
 
 FILE_ALLOWED_TYPES=["text/plain", "application/pdf"]
 FILE_MAX_SIZE=10
-FILE_DEFAULT_CHUNK_SIZE=512000
+FILE_UPLOAD_READ_BYTES=512000
 
 # In Docker, POSTGRES_HOST must be the Compose service name ("pgvector").
 POSTGRES_USERNAME="postgres"
@@ -33,20 +33,15 @@ EMBEDDING_MODEL_ID="nvidia/nemotron-3.5-embed-1b:free"
 EMBEDDING_MODEL_SIZE=1024
 
 INPUT_DAFAULT_MAX_CHARACTERS=1024
-GENERATION_DAFAULT_MAX_TOKENS=200
+GENERATION_DAFAULT_MAX_TOKENS=800
 GENERATION_DAFAULT_TEMPERATURE=0.1
 # Per-request timeout for generation and embedding calls.
 LLM_REQUEST_TIMEOUT_SECONDS=30
 
 # ========================= Vector DB Config =========================
-VECTOR_DB_BACKEND_LITERAL=["QDRANT", "PGVECTOR"]
-VECTOR_DB_BACKEND="PGVECTOR"
-VECTOR_DB_PATH="qdrant_db"
+
 VECTOR_DB_DISTANCE_METHOD="cosine"
 VECTOR_DB_PGVEC_INDEX_THRESHOLD=100
-# When VECTOR_DB_BACKEND="QDRANT" inside Compose, use the service name.
-QDRANT_URL=""
-QDRANT_API_KEY=""
 
 # ========================= Template Config =========================
 PRIMARY_LANG="en"
