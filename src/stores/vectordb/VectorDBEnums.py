@@ -15,10 +15,6 @@ from enum import Enum
 # - PgVectorIndexTypeEnums — pgvector index types
 # ======================================================
 
-class VectorDBEnums(Enum):
-    QDRANT = "QDRANT"
-    PGVECTOR = "PGVECTOR"
-
 class DistanceMethodEnums(Enum):
     COSINE = "cosine"
     DOT = "dot"
