@@ -256,7 +256,15 @@ const PROCESS_SIGNAL_ERRORS = {
 };
 
 // Wires up the shared process / process-and-push form and renders its outcome.
-export function initProcessPage({ submit, successSignal, taskIdKey, successTitle, successNote, taskLabel }) {
+export function initProcessPage({
+  submit,
+  successSignal,
+  taskIdKey,
+  successTitle,
+  successNote,
+  taskLabel,
+  allowProjectReset = false,
+}) {
   const form = document.getElementById("process-form");
   const fileInput = document.getElementById("process-file-id");
   const chunkInput = document.getElementById("process-chunk-size");
@@ -267,6 +275,20 @@ export function initProcessPage({ submit, successSignal, taskIdKey, successTitle
 
   const storedFileId = sessionStorage.getItem("lastFileId");
   if (storedFileId) fileInput.value = storedFileId;
+
+  if (resetInput && allowProjectReset) {
+    const syncResetMode = () => {
+      if (resetInput.checked) {
+        fileInput.value = "";
+        fileInput.disabled = true;
+      } else {
+        fileInput.disabled = false;
+      }
+    };
+
+    resetInput.addEventListener("change", syncResetMode);
+    syncResetMode();
+  }
 
   function showAlert(kind, message) {
     resultArea.replaceChildren(el("div", `alert alert-${kind}`, message));
@@ -291,11 +313,21 @@ export function initProcessPage({ submit, successSignal, taskIdKey, successTitle
     event.preventDefault();
 
     const fileId = fileInput.value.trim();
+    const isReset = allowProjectReset && Boolean(resetInput?.checked);
     const chunkSize = Number.parseInt(chunkInput.value, 10);
     const overlapSize = Number.parseInt(overlapInput.value, 10);
 
-    if (!fileId) {
+    if (!isReset && !fileId) {
       showAlert("info", "أدخل معرّف الملف أولًا.");
+      return;
+    }
+
+    if (
+      isReset &&
+      !window.confirm(
+        "سيتم إعادة معالجة جميع ملفات المشروع وبناء فهرس جديد. هل تريد المتابعة؟"
+      )
+    ) {
       return;
     }
     if (!Number.isInteger(chunkSize) || chunkSize < 1) {
@@ -314,12 +346,17 @@ export function initProcessPage({ submit, successSignal, taskIdKey, successTitle
     button.disabled = true;
     showLoading();
 
-    const result = await submit({
-      file_id: fileId,
+    const payload = {
       chunk_size: chunkSize,
       overlap_size: overlapSize,
-      do_reset: resetInput.checked ? 1 : 0,
-    });
+      do_reset: isReset ? 1 : 0,
+    };
+
+    if (!isReset) {
+      payload.file_id = fileId;
+    }
+
+    const result = await submit(payload);
 
     if (result.status === 503) {
       showQueueUnavailable(resultArea, result.data?.detail);
