@@ -139,13 +139,31 @@ export async function populateDepartmentSelect(
 }
 
 // POST /api/v1/data/upload/{project_id} — multipart field "file".
-export function uploadFile(file, { departmentId = null, isGeneral = false } = {}) {
+export function uploadFile(
+  file,
+  {
+    departmentId = null,
+    isGeneral = false,
+    docType = "",
+    effectiveDate = "",
+    language = "auto",
+  } = {}
+) {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("is_general", String(isGeneral));
+  formData.append("language", language);
 
   if (departmentId !== null) {
     formData.append("department_id", String(departmentId));
+  }
+
+  if (docType.trim()) {
+    formData.append("doc_type", docType.trim());
+  }
+
+  if (effectiveDate) {
+    formData.append("effective_date", effectiveDate);
   }
 
   return apiFetch(`/api/v1/data/upload/${getSettings().projectId}`, {

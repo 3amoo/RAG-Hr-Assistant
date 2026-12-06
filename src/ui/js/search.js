@@ -83,6 +83,8 @@ function createResultCard(item, index) {
   addMetaRow(meta, "نوع المستند", metadata.doc_type);
   addMetaRow(meta, "الصفحة", metadata.page);
   addMetaRow(meta, "القسم", metadata.section);
+  addMetaRow(meta, "تاريخ السريان", metadata.effective_date);
+  addMetaRow(meta, "اللغة", metadata.language);
 
   const text = el("p", "result-card__text", String(item.text ?? ""));
   text.dir = "auto";

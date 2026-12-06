@@ -195,6 +195,8 @@ class NLPController(BaseController):
             doc_type=metadata.get("doc_type"),
             page=metadata.get("page"),
             section=metadata.get("section"),
+            effective_date=metadata.get("effective_date"),
+            language=metadata.get("language"),
             score=float(document.score),
             quote=document.text[: self.QUOTE_MAX_CHARS],
         )

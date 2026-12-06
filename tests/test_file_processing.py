@@ -17,7 +17,7 @@ def harness(monkeypatch):
     def _install(assets, engine_fails=False):
         state = SimpleNamespace(
             reset_collections=[], reset_chunks=[], inserted=[], staged=[],
-            status_updates=[], disconnects=[],
+            status_updates=[], disconnects=[], processed_assets=[],
         )
 
         class _Engine:
@@ -101,11 +101,23 @@ def harness(monkeypatch):
                 return object()
 
             def process_file_content(
-                self, file_content, file_id, chunk_size, overlap_size
+                self,
+                file_content,
+                file_id,
+                chunk_size,
+                overlap_size,
+                asset_metadata=None,
             ):
+                state.processed_assets.append((file_id, asset_metadata))
+
+                metadata = {"source": file_id}
+                if isinstance(asset_metadata, dict):
+                    metadata.update(asset_metadata)
+
                 return [
                     SimpleNamespace(
-                        page_content="text", metadata={"source": file_id}
+                        page_content="text",
+                        metadata=metadata,
                     )
                 ]
 
@@ -199,7 +211,38 @@ async def test_non_reset_inserts_normally(harness):
     assert len(state.inserted) == 1
     assert state.staged == []
 
+@pytest.mark.asyncio
+async def test_processing_passes_asset_config_to_chunk_metadata(harness):
+    asset_config = {
+        "doc_type": "policy",
+        "effective_date": "2025-01-01",
+        "language": "ar",
+    }
+    asset = SimpleNamespace(
+        asset_id=1,
+        asset_name="leave_policy.pdf",
+        asset_config=asset_config,
+    )
 
+    state, task = harness([asset])
+
+    result = await fp._process_project_files(
+        task,
+        project_id=1,
+        file_id=None,
+        chunk_size=100,
+        overlap_size=20,
+        do_reset=0,
+    )
+
+    assert result["processed_files"] == 1
+    assert state.processed_assets == [
+        ("leave_policy.pdf", asset_config)
+    ]
+    assert state.inserted[0][0].chunk_metadata == {
+        "source": "leave_policy.pdf",
+        **asset_config,
+    }
 
 
 @pytest.mark.asyncio
@@ -276,6 +319,78 @@ def test_chunk_within_one_page_has_no_page_end(process_controller):
     assert first_chunk.metadata["page"] == 1
     assert "page_end" not in first_chunk.metadata
 
+
+def test_chunk_metadata_includes_asset_config_section_and_detected_language(
+    process_controller,
+):
+    text = (
+        "Eligibility\n"
+        "يحق للموظف الحصول على الإجازة السنوية وفقًا لسياسة الشركة."
+    )
+
+    chunks = process_controller.process_file_content(
+        file_content=[make_page(text, 1)],
+        file_id="leave_policy.pdf",
+        chunk_size=500,
+        overlap_size=0,
+        asset_metadata={
+            "doc_type": "policy",
+            "effective_date": "2025-01-01",
+        },
+    )
+
+    assert len(chunks) == 1
+
+    metadata = chunks[0].metadata
+    assert metadata["source"] == "leave_policy.pdf"
+    assert metadata["doc_type"] == "policy"
+    assert metadata["effective_date"] == "2025-01-01"
+    assert metadata["section"] == "Eligibility"
+    assert metadata["language"] == "ar"
+    assert metadata["page"] == 1
+
+def test_chunk_metadata_includes_asset_config_section_and_detected_language(
+    process_controller,
+):
+    text = (
+        "Eligibility\n"
+        "يحق للموظف الحصول على الإجازة السنوية وفقًا لسياسة الشركة."
+    )
+
+    chunks = process_controller.process_file_content(
+        file_content=[make_page(text, 1)],
+        file_id="leave_policy.pdf",
+        chunk_size=500,
+        overlap_size=0,
+        asset_metadata={
+            "doc_type": "policy",
+            "effective_date": "2025-01-01",
+        },
+    )
+
+    assert len(chunks) == 1
+
+    metadata = chunks[0].metadata
+    assert metadata["source"] == "leave_policy.pdf"
+    assert metadata["doc_type"] == "policy"
+    assert metadata["effective_date"] == "2025-01-01"
+    assert metadata["section"] == "Eligibility"
+    assert metadata["language"] == "ar"
+    assert metadata["page"] == 1
+
+
+def test_explicit_asset_language_overrides_detection(process_controller):
+    text = "Eligibility\nيحق للموظف الحصول على الإجازة السنوية."
+
+    chunks = process_controller.process_file_content(
+        file_content=[make_page(text, 1)],
+        file_id="leave_policy.pdf",
+        chunk_size=500,
+        overlap_size=0,
+        asset_metadata={"language": "en"},
+    )
+
+    assert chunks[0].metadata["language"] == "en"
 
 def test_one_page_pdf_preserves_page_metadata(process_controller):
     pages = [

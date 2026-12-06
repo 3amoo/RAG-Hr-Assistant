@@ -117,8 +117,18 @@ class ProcessController(BaseController):
             )
         )
 
+    @staticmethod
+    def _detect_text_language(text: str) -> str | None:
+        """Detect Arabic or English from the dominant alphabet."""
+        arabic_count = len(re.findall(r"[\u0600-\u06FF]", text or ""))
+        latin_count = len(re.findall(r"[A-Za-z]", text or ""))
 
-    
+        if arabic_count > latin_count:
+            return "ar"
+        if latin_count > arabic_count:
+            return "en"
+        return None
+
     def _split_text_spans(
         self,
         text: str,
@@ -199,7 +209,9 @@ class ProcessController(BaseController):
         file_id: str,
         chunk_size: int = 1000,
         overlap_size: int = 200,
+        asset_metadata: dict | None = None,
     ):
+        chunks = []
         if not file_content:
             return []
 
@@ -233,17 +245,59 @@ class ProcessController(BaseController):
         if not full_text.strip():
             return []
 
-        chunks = []
+        asset_metadata = (
+            asset_metadata if isinstance(asset_metadata, dict) else {}
+        )
 
-        # Split the complete document, not individual pages.
+        section_headings = []
+
+        # Collect structural headings and their positions in the document.
+        for match in re.finditer(r"(?m)^[ \t]*(?=\S)", full_text):
+            line_start = match.start()
+            line_end = full_text.find("\n", line_start)
+
+            if line_end == -1:
+                line_end = len(full_text)
+
+            heading = full_text[line_start:line_end].strip()
+
+            if self._is_structural_line(heading):
+                heading = re.sub(r"^#{1,6}\s*", "", heading).strip()
+                section_headings.append((line_start, heading))
+
+        heading_cursor = 0
+        current_section = None
+
         for start, end, chunk_text in self._split_text_spans(
             full_text,
             chunk_size=chunk_size,
             overlap_size=overlap_size,
         ):
-            metadata = {
-                "source": file_id,
-            }
+            while (
+                heading_cursor < len(section_headings)
+                and section_headings[heading_cursor][0] < end
+            ):
+                current_section = section_headings[heading_cursor][1]
+                heading_cursor += 1
+
+            metadata = {"source": file_id}
+
+            # Copy only explicitly supplied document metadata.
+            for key in ("doc_type", "effective_date"):
+                value = asset_metadata.get(key)
+                if isinstance(value, str) and value.strip():
+                    metadata[key] = value.strip()
+
+            supplied_language = asset_metadata.get("language")
+            if supplied_language in {"ar", "en"}:
+                metadata["language"] = supplied_language
+            else:
+                detected_language = self._detect_text_language(chunk_text)
+                if detected_language:
+                    metadata["language"] = detected_language
+
+            if current_section:
+                metadata["section"] = current_section
 
             # Find every page overlapping this chunk.
             overlapping_pages = [

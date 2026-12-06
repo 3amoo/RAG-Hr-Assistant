@@ -90,6 +90,8 @@ function createCitation(item, index) {
   addMetaRow(meta, "نوع المستند", item.doc_type, false);
   addMetaRow(meta, "الصفحة", item.page, true);
   addMetaRow(meta, "القسم", item.section, false);
+  addMetaRow(meta, "تاريخ السريان", item.effective_date, false);
+  addMetaRow(meta, "اللغة", item.language, false);
 
   const quote = el("blockquote", "citation-card__quote", String(item.quote ?? ""));
   quote.dir = "auto";

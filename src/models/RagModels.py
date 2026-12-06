@@ -17,6 +17,8 @@ class Citation(BaseModel):
     doc_type: str | None = None
     page: int | None = None
     section: str | None = None
+    effective_date: str | None = None
+    language: str | None = None
     score: float
     quote: str
 

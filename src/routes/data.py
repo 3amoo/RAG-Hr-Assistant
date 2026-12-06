@@ -22,9 +22,10 @@ from tasks.process_workflow import process_and_push_workflow
 import uuid
 from models.ProjectIndexGenerationModel import ProjectIndexGenerationModel
 from models.ProjectIndexRunModel import ProjectIndexRunModel
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from models.DepartmentModel import DepartmentModel
+
 
 
 logger = logging.getLogger('uvicorn.error')
@@ -69,6 +70,9 @@ async def upload_data(
     file: UploadFile = File(...),
     department_id: int | None = Form(default=None),
     is_general: bool = Form(default=False),
+    doc_type: str | None = Form(default=None, max_length=100),
+    effective_date: date | None = Form(default=None),
+    language: str = Form(default="auto"),
     app_settings: Settings = Depends(get_settings),
 ):
         
@@ -131,6 +135,27 @@ async def upload_data(
                 content={"detail": "The selected department is missing or inactive."},
             )
 
+
+    language = (language or "auto").strip().lower()
+
+    if language not in {"auto", "ar", "en"}:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": "Language must be auto, ar, or en."},
+        )
+
+    asset_config = {}
+
+    if doc_type and doc_type.strip():
+        asset_config["doc_type"] = doc_type.strip()
+
+    if effective_date is not None:
+        asset_config["effective_date"] = effective_date.isoformat()
+
+    if language != "auto":
+        asset_config["language"] = language
+
+
     file_path, file_id = data_controller.generate_unique_filepath(
         orig_file_name=file.filename,
         project_id=project_id
@@ -174,6 +199,7 @@ async def upload_data(
             asset_size=os.path.getsize(file_path),
             department_id=department_id,
             is_general=is_general,
+            asset_config=asset_config or None,
         )
 
         asset_record = await asset_model.create_asset(asset=asset_resource)
