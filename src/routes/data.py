@@ -2,7 +2,7 @@
 # Import Libs
 # ======================================================
 
-from fastapi import APIRouter, Depends, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
 from fastapi.responses import JSONResponse
 from helpers.broker import BROKER_UNAVAILABLE_ERRORS, broker_unavailable_response
 import os
@@ -23,6 +23,9 @@ import uuid
 from models.ProjectIndexGenerationModel import ProjectIndexGenerationModel
 from models.ProjectIndexRunModel import ProjectIndexRunModel
 from datetime import datetime, timezone
+from sqlalchemy.exc import IntegrityError
+from models.DepartmentModel import DepartmentModel
+
 
 logger = logging.getLogger('uvicorn.error')
 
@@ -43,9 +46,31 @@ data_router = APIRouter(
     dependencies=[Depends(verify_api_key)],
 )
 
+
+@data_router.get("/departments")
+async def get_departments(request: Request):
+    department_model = await DepartmentModel.create_instance(
+        db_client=request.app.db_client
+    )
+    departments = await department_model.get_active_departments()
+    return {
+        "departments": [
+            {
+                "department_id": item.department_id,
+                "name": item.name,
+            }
+            for item in departments
+        ]
+    }
 @data_router.post("/upload/{project_id}")
-async def upload_data(request: Request, project_id: int, file: UploadFile,
-                      app_settings: Settings = Depends(get_settings)):
+async def upload_data(
+    request: Request,
+    project_id: int,
+    file: UploadFile = File(...),
+    department_id: int | None = Form(default=None),
+    is_general: bool = Form(default=False),
+    app_settings: Settings = Depends(get_settings),
+):
         
     # Validate before any database or filesystem side effects.
     data_controller = DataController()
@@ -68,7 +93,44 @@ async def upload_data(request: Request, project_id: int, file: UploadFile,
         project_id=project_id
     )
 
+
     project_dir_path = ProjectController().get_project_path(project_id=project_id)
+    asset_model = await AssetModel.create_instance(
+        db_client=request.app.db_client
+    )
+    asset_name_key = data_controller.get_asset_name_key(file.filename)
+    existing_asset = await asset_model.get_asset_by_name_key(
+        asset_project_id=project.project_id,
+        asset_name_key=asset_name_key,
+    )
+    if existing_asset is not None:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": "A file with this name already exists in this project."},
+        )
+
+    if is_general and department_id is not None:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": "A General document cannot have a department_id."},
+        )
+
+    if not is_general and department_id is None:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": "Choose a department or mark the document as General."},
+        )
+
+    if department_id is not None:
+        department_model = await DepartmentModel.create_instance(
+            db_client=request.app.db_client
+        )
+        if not await department_model.is_department_assignable(department_id):
+            return JSONResponse(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                content={"detail": "The selected department is missing or inactive."},
+            )
+
     file_path, file_id = data_controller.generate_unique_filepath(
         orig_file_name=file.filename,
         project_id=project_id
@@ -80,7 +142,7 @@ async def upload_data(request: Request, project_id: int, file: UploadFile,
     try:
         written = 0
         async with aiofiles.open(temp_path, "wb") as f:
-            while chunk := await file.read(app_settings.FILE_DEFAULT_CHUNK_SIZE):
+            while chunk := await file.read(app_settings.FILE_UPLOAD_READ_BYTES):
                 written += len(chunk)
                 if written > max_bytes:
                     raise ValueError("uploaded file exceeds the configured size limit")
@@ -108,10 +170,37 @@ async def upload_data(request: Request, project_id: int, file: UploadFile,
             asset_project_id=project.project_id,
             asset_type=AssetTypeEnum.FILE.value,
             asset_name=file_id,
-            asset_size=os.path.getsize(file_path)
+            asset_name_key=asset_name_key,
+            asset_size=os.path.getsize(file_path),
+            department_id=department_id,
+            is_general=is_general,
         )
 
         asset_record = await asset_model.create_asset(asset=asset_resource)
+    except IntegrityError as exc:
+        constraint_name = (
+            getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+            or getattr(exc.orig, "constraint_name", None)
+        )
+
+        if os.path.exists(file_path):
+            os.remove(file_path)
+
+        if constraint_name == "uq_assets_project_name_key":
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": "A file with this name already exists in this project."
+                },
+            )
+
+        logger.exception(
+            "Database integrity error while storing asset metadata"
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"signal": ResponseSignal.FILE_UPLOAD_FAILED.value},
+        )
     except Exception as e:
         if os.path.exists(file_path):
             os.remove(file_path)
@@ -132,12 +221,21 @@ async def upload_data(request: Request, project_id: int, file: UploadFile,
             }
         )
 
+
 @data_router.post("/process/{project_id}")
 async def process_endpoint(request: Request, project_id: int, process_request: ProcessRequest):
 
     chunk_size = process_request.chunk_size
     overlap_size = process_request.overlap_size
     do_reset = process_request.do_reset
+
+    if int(process_request.do_reset or 0) == 1:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "detail": "A full reset must use the process-and-push workflow."
+            },
+        )
 
     try:
         task = process_project_files.delay(
@@ -163,6 +261,7 @@ async def process_and_push_endpoint(request: Request, project_id: int, process_r
     chunk_size = process_request.chunk_size
     overlap_size = process_request.overlap_size
     do_reset = process_request.do_reset
+    index_batch_id = str(uuid.uuid4()) if int(do_reset or 0) == 1 else None
     project_model = await ProjectModel.create_instance(db_client=request.app.db_client)
     project = await project_model.get_project_or_create_one(project_id=project_id)
 
@@ -180,6 +279,7 @@ async def process_and_push_endpoint(request: Request, project_id: int, process_r
             "chunk_size": chunk_size,
             "overlap_size": overlap_size,
             "do_reset": do_reset,
+            "index_batch_id": index_batch_id,
         },
     )
 
@@ -199,20 +299,22 @@ async def process_and_push_endpoint(request: Request, project_id: int, process_r
             do_reset=do_reset,
             run_id=str(run.run_id),
             generation_id=str(generation.generation_id),
+            index_batch_id=index_batch_id,
         )
     except BROKER_UNAVAILABLE_ERRORS as error:
         await run_model.fail_run(run.run_id, error=str(error), result={"signal": "broker_unavailable"})
         await generation_model.set_status(
             generation.generation_id, "FAILED", completed_at=datetime.now(timezone.utc)
         )
-        
+
         return broker_unavailable_response(error)
-    
+
     return JSONResponse(
         content={
             "signal": ResponseSignal.PROCESS_AND_PUSH_WORKFLOW_READY.value,
             "workflow_task_id": workflow_task.id,
             "run_id": str(run.run_id),
             "generation_id": str(generation.generation_id),
+            "index_batch_id": index_batch_id,
         }
     )

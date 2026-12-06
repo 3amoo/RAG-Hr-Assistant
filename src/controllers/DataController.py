@@ -4,6 +4,7 @@
 
 from .BaseController import BaseController
 from .ProjectController import ProjectController
+from utils.asset_name import build_asset_name_key
 from fastapi import UploadFile
 from models import ResponseSignal
 import re
@@ -72,3 +73,7 @@ class DataController(BaseController):
         return cleaned_file_name or "upload"
 
 
+    def get_asset_name_key(self, orig_file_name: str) -> str:
+        """Return the duplicate-check key for an uploaded original filename."""
+        cleaned_file_name = self.get_clean_file_name(orig_file_name)
+        return build_asset_name_key(cleaned_file_name)
