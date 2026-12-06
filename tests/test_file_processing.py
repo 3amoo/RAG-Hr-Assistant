@@ -412,3 +412,38 @@ def test_chunk_crossing_multiple_pages_has_correct_page_range(
     assert len(chunks) == 1
     assert chunks[0].metadata["page"] == 1
     assert chunks[0].metadata["page_end"] == 3
+
+
+
+def test_splitter_keeps_heading_with_its_section(process_controller):
+    text = (
+        "Policy overview explains the purpose and scope of this employee handbook.\n\n"
+        "ELIGIBILITY\n"
+        "Employees must complete six months of service before applying for annual leave. "
+        "Additional requirements apply."
+    )
+
+    spans = process_controller._split_text_spans(
+        text, chunk_size=100, overlap_size=10
+    )
+
+    assert len(spans) >= 2
+    assert "ELIGIBILITY" not in spans[0][2]
+    assert spans[1][2].startswith("ELIGIBILITY")
+
+
+def test_splitter_respects_numbered_policy_clauses(process_controller):
+    text = (
+        "1. Scope\n"
+        "This policy explains the rules and responsibilities for all employees.\n"
+        "2. Eligibility\n"
+        "Employees must complete six months of service before applying."
+    )
+
+    spans = process_controller._split_text_spans(
+        text, chunk_size=110, overlap_size=10
+    )
+
+    assert len(spans) >= 2
+    assert "2. Eligibility" not in spans[0][2]
+    assert spans[1][2].startswith("2. Eligibility")

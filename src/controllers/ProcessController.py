@@ -3,6 +3,7 @@
 # ======================================================
 
 import os
+import re
 from dataclasses import dataclass, field
 from models import ProcessingEnum
 
@@ -84,6 +85,40 @@ class ProcessController(BaseController):
             return documents
 
         return None
+
+
+    @staticmethod
+    def _is_structural_line(line: str) -> bool:
+        line = line.strip()
+        if not line:
+            return False
+
+        patterns = [
+            r"^#{1,6}\s+\S",
+            r"^(?:chapter|section|article|clause|policy|part)\s+\S",
+            r"^(?:المادة|البند|الفصل|القسم|الباب|الفقرة)",
+            r"^\(?[0-9٠-٩]+(?:[.٫][0-9٠-٩]+)*(?:[.)-])?\s+\S",
+        ]
+
+        if any(re.match(pattern, line, re.IGNORECASE) for pattern in patterns):
+            return True
+
+        # Detect short Title Case or UPPERCASE headings.
+        words = line.split()
+        connectors = {"and", "or", "of", "for", "the", "to", "in", "on", "by"}
+
+        return (
+            len(line) <= 80
+            and 1 <= len(words) <= 8
+            and not line.endswith((".", "!", "?", ";", ":", "،", "؛"))
+            and all(
+                word[0].isupper() or word.lower() in connectors
+                for word in words
+            )
+        )
+
+
+    
     def _split_text_spans(
         self,
         text: str,
@@ -96,19 +131,51 @@ class ProcessController(BaseController):
         overlap_size = max(int(overlap_size or 0), 0)
         overlap_size = min(overlap_size, chunk_size - 1)
 
+        # Find headings and numbered clauses before splitting.
+        structural_starts = []
+
+        for match in re.finditer(r"(?m)^[ \t]*(?=\S)", text):
+            line_start = match.start()
+            line_end = text.find("\n", line_start)
+
+            if line_end == -1:
+                line_end = len(text)
+
+            line = text[line_start:line_end].strip()
+
+            if self._is_structural_line(line):
+                structural_starts.append(line_start)
+
         spans = []
         start = 0
 
         while start < len(text):
             end = min(start + chunk_size, len(text))
+            structural_boundary = False
 
-            if end < len(text):
-                newline = text.rfind("\n", start, end)
-                space = text.rfind(" ", start, end)
-                boundary = max(newline, space)
+            # Prefer a heading or clause boundary when it is near the limit.
+            candidates = [
+                position
+                for position in structural_starts
+                if start + chunk_size // 2 < position <= end
+            ]
 
-                if boundary > start + chunk_size // 2:
-                    end = boundary
+            if candidates:
+                end = max(candidates)
+                structural_boundary = True
+            elif end < len(text):
+                threshold = start + chunk_size // 2
+
+                paragraph = text.rfind("\n\n", start + 1, end)
+                newline = text.rfind("\n", start + 1, end)
+                space = text.rfind(" ", start + 1, end)
+
+                if paragraph > threshold:
+                    end = paragraph
+                elif newline > threshold:
+                    end = newline
+                elif space > threshold:
+                    end = space
 
             chunk_text = text[start:end]
 
@@ -118,7 +185,11 @@ class ProcessController(BaseController):
             if end >= len(text):
                 break
 
-            start = max(end - overlap_size, start + 1)
+            # Do not overlap across a structural section boundary.
+            if structural_boundary:
+                start = end
+            else:
+                start = max(end - overlap_size, start + 1)
 
         return spans
 
