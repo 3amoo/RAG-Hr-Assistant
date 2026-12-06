@@ -8,4 +8,6 @@ from models.db_schemes.mini_hr.schemes import (
     Department,
     ProjectIndexGeneration,
     ProjectIndexRun,
+    Conversation,
+    ConversationMessage
 )

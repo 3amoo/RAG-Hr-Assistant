@@ -62,13 +62,17 @@ class ProjectIndexGenerationModel(BaseDataModel):
 
 
 
-    async def activate_generation(self, project_id: int, generation_id):
+    async def activate_generation(self, project_id: int, generation_id, replacement_batch_id=None):
         """Atomically switch project's active generation.
 
-        Returns old_generation_id (or None).
+        If replacement_batch_id is provided (safe reset flow), retire the current
+        chunk set and promote the staged batch in the SAME transaction as the
+        generation switch. Returns old_generation_id (or None).
         """
         if isinstance(generation_id, str):
             generation_id = uuid.UUID(generation_id)
+        if isinstance(replacement_batch_id, str):
+            replacement_batch_id = uuid.UUID(replacement_batch_id)
 
         now = datetime.now(timezone.utc)
 
@@ -83,6 +87,29 @@ class ProjectIndexGenerationModel(BaseDataModel):
                 ).scalar_one()
 
                 old_generation_id = project.active_generation_id
+
+                # Safe reset: retire current rows and promote staged batch atomically
+                # with the generation switch. Only when a replacement_batch_id is given.
+                if replacement_batch_id is not None:
+                    from .db_schemes import DataChunk
+                    await session.execute(
+                        update(DataChunk)
+                        .where(
+                            DataChunk.chunk_project_id == project_id,
+                            DataChunk.chunk_batch_id.is_(None),
+                            DataChunk.chunk_retired_at.is_(None),
+                        )
+                        .values(chunk_retired_at=now)
+                    )
+                    await session.execute(
+                        update(DataChunk)
+                        .where(
+                            DataChunk.chunk_project_id == project_id,
+                            DataChunk.chunk_batch_id == replacement_batch_id,
+                            DataChunk.chunk_retired_at.is_(None),
+                        )
+                        .values(chunk_batch_id=None)
+                    )
 
                 if old_generation_id and old_generation_id != generation_id:
                     await session.execute(

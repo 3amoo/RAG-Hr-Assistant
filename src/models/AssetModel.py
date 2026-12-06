@@ -57,3 +57,16 @@ class AssetModel(BaseDataModel):
             record = result.scalar_one_or_none()
 
         return record
+
+    async def get_asset_by_name_key(
+        self,
+        asset_project_id: int,
+        asset_name_key: str,
+    ):
+        async with self.db_client() as session:
+            stmt = select(Asset).where(
+                Asset.asset_project_id == asset_project_id,
+                Asset.asset_name_key == asset_name_key,
+            )
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none()
