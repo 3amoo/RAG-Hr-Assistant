@@ -304,6 +304,7 @@ class NLPController(BaseController):
         generation_id=None,
         department_id: int | None = None,
         conversation_history: list[dict] | None = None,
+        retrieved_documents: list[RetrievedDocument] | None = None,
     ):
 
         if not generation_id:
@@ -318,13 +319,15 @@ class NLPController(BaseController):
             default_language=self.template_parser.default_language,
         )
 
-        retrieval_query = await self._rewrite_follow_up_query(
-            query=query,
-            history=conversation_history,
-        )
+        # Use supplied documents during evaluation.
+        # Normal API requests continue to retrieve documents internally.
+        if retrieved_documents is None:
+            retrieval_query = await self._rewrite_follow_up_query(
+                query=query,
+                history=conversation_history,
+            )
 
-        # step1: retrieve related documents
-        retrieved_documents = await self.search_vector_db_collection(
+            retrieved_documents = await self.search_vector_db_collection(
                 project=project,
                 text=retrieval_query,
                 limit=limit,
@@ -332,8 +335,8 @@ class NLPController(BaseController):
                 department_id=department_id,
             )
 
-        if retrieved_documents is None:
-            return self._upstream_error("embedding_failed")
+            if retrieved_documents is None:
+                return self._upstream_error("embedding_failed")
 
         if not retrieved_documents:
             return self._refusal(request_parser)

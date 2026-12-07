@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str
     POSTGRES_PORT: int
     POSTGRES_MAIN_DATABASE: str
+    CHUNK_CONTEXT_HEADER: str
 
     GENERATION_BACKEND: str
     EMBEDDING_BACKEND: str
