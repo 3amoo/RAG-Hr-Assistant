@@ -1,15 +1,16 @@
-# ======================================================
-# Import Libs
-# ======================================================
+# =====================================================
+# =====================Import Libs=====================
+# =====================================================
 
+from typing import Any
 from pydantic import BaseModel, Field
 
-# ======================================================
+# =====================================================
 # Func.
-# ======================================================
+# =====================================================
 # - Citation — citation envelope returned with an answer
 # - RagAnswer — answer payload with citations and confidence flag
-# ======================================================
+# =====================================================
 
 class Citation(BaseModel):
     chunk_id: int
@@ -21,6 +22,7 @@ class Citation(BaseModel):
     language: str | None = None
     score: float
     quote: str
+    also_in: list[dict[str, Any]] | None = None
 
 
 class RagAnswer(BaseModel):

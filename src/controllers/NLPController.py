@@ -212,6 +212,54 @@ class NLPController(BaseController):
             language=metadata.get("language"),
             score=float(document.score),
             quote=document.text[: self.QUOTE_MAX_CHARS],
+            also_in=metadata.get("also_in"),
+        )
+
+    @staticmethod
+    def _collapse_duplicate_hits(
+        documents: list[RetrievedDocument],
+    ) -> list[RetrievedDocument]:
+        """Keep one hit per chunk hash and record the alternate sources."""
+        groups: dict[str, list[RetrievedDocument]] = {}
+
+        for document in documents:
+            chunk_hash = (document.metadata or {}).get("chunk_hash")
+            if chunk_hash:
+                chunk_hash = str(chunk_hash).strip().lower()
+            key = chunk_hash or f"chunk:{document.chunk_id}"
+            groups.setdefault(key, []).append(document)
+
+        collapsed: list[RetrievedDocument] = []
+
+        for items in groups.values():
+            items.sort(key=lambda item: float(item.score), reverse=True)
+            primary = items[0]
+            alternatives = [
+                {
+                    "chunk_id": item.chunk_id,
+                    "source": (item.metadata or {}).get("source"),
+                    "page": (item.metadata or {}).get("page"),
+                    "section": (item.metadata or {}).get("section"),
+                }
+                for item in items[1:]
+            ]
+
+            if alternatives:
+                primary = primary.model_copy(
+                    update={
+                        "metadata": {
+                            **(primary.metadata or {}),
+                            "also_in": alternatives,
+                        }
+                    }
+                )
+
+            collapsed.append(primary)
+
+        return sorted(
+            collapsed,
+            key=lambda item: float(item.score),
+            reverse=True,
         )
 
     @staticmethod
@@ -358,9 +406,11 @@ class NLPController(BaseController):
             unique_documents.append(document)
         relevant_documents = unique_documents
 
+        # Identical text from different assets must occupy one prompt slot only.
+        relevant_documents = self._collapse_duplicate_hits(relevant_documents)
+
         if not relevant_documents:
             return self._refusal(request_parser, reason="retrieval_below_threshold")
-
         system_prompt = request_parser.get("rag", "system_prompt")
         documents_prompts = "\n".join(
             request_parser.get(

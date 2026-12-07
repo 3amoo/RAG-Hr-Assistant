@@ -124,6 +124,7 @@ celery_app.conf.update(
         "tasks.process_workflow.push_after_process_task": {"queue": "data_indexing"},
         "tasks.process_workflow.process_and_push_workflow": {"queue": "file_processing"},
         "tasks.maintenance.clean_celery_executions_table": {"queue": "default"},
+        "tasks.maintenance.ensure_keyword_indexes": {"queue": "default"},
     },
 
     beat_schedule={

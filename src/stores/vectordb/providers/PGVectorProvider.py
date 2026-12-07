@@ -25,6 +25,7 @@ import json
 #   - get_collection_info — handle get collection info
 #   - delete_collection — drop a collection
 #   - create_collection — create a collection with the configured distance
+#   - ensure_keyword_index — add the keyword column/index idempotently
 #   - is_index_existed — check whether a vector index exists
 #   - create_vector_index — create an index once threshold is reached
 #   - reset_vector_index — rebuild the vector index
@@ -188,6 +189,7 @@ class PGVectorProvider(VectorDBInterface):
         table = _quote_ident(collection_name)
         unique_idx = _quote_ident(f"uq_{collection_name}_generation_chunk")
         gen_idx = _quote_ident(f"ix_{collection_name}_generation_id")
+        keyword_idx = _quote_ident(f"ix_{collection_name}_text_search")
 
         async with self.db_client() as session:
             async with session.begin():
@@ -210,6 +212,9 @@ class PGVectorProvider(VectorDBInterface):
                             f'{PgVectorTableSchemeEnums.ID.value} bigserial PRIMARY KEY,'
                             f'{PgVectorTableSchemeEnums.TEXT.value} text, '
                             f'{PgVectorTableSchemeEnums.VECTOR.value} vector({embedding_size}), '
+                            f'{PgVectorTableSchemeEnums.TEXT_SEARCH.value} tsvector '
+                            f"GENERATED ALWAYS AS (to_tsvector('simple', "
+                            f"coalesce({PgVectorTableSchemeEnums.TEXT.value}, ''))) STORED, "
                             f'{PgVectorTableSchemeEnums.METADATA.value} jsonb DEFAULT \'{{}}\', '
                             f'{PgVectorTableSchemeEnums.CHUNK_ID.value} integer, '
                             f'{PgVectorTableSchemeEnums.GENERATION_ID.value} uuid NOT NULL, '
@@ -228,6 +233,50 @@ class PGVectorProvider(VectorDBInterface):
                         f'ON {table} ({PgVectorTableSchemeEnums.GENERATION_ID.value})'
                     )
                     await session.execute(gen_idx_sql)
+
+                    keyword_idx_sql = sql_text(
+                        f'CREATE INDEX IF NOT EXISTS {keyword_idx} '
+                        f'ON {table} USING GIN ({PgVectorTableSchemeEnums.TEXT_SEARCH.value})'
+                    )
+                    await session.execute(keyword_idx_sql)
+
+        # Upgrade collections created before hybrid search. Idempotent.
+        await self.ensure_keyword_index(collection_name=collection_name)
+        return True
+
+    async def ensure_keyword_index(self, collection_name: str) -> bool:
+        if not await self.is_collection_existed(collection_name=collection_name):
+            return False
+
+        table = _quote_ident(collection_name)
+        column = PgVectorTableSchemeEnums.TEXT_SEARCH.value
+        index = _quote_ident(f"ix_{collection_name}_text_search")
+
+        async with self.db_client() as session:
+            async with session.begin():
+                await session.execute(
+                    sql_text("SELECT pg_advisory_xact_lock(hashtext(:lock_name))"),
+                    {"lock_name": f"keyword-index:{collection_name}"},
+                )
+                exists = await session.execute(
+                    sql_text(
+                        "SELECT 1 FROM information_schema.columns "
+                        "WHERE table_schema = current_schema() "
+                        "AND table_name = :collection_name "
+                        "AND column_name = :column_name"
+                    ),
+                    {"collection_name": collection_name, "column_name": column},
+                )
+                if not exists.scalar_one_or_none():
+                    await session.execute(sql_text(
+                        f'ALTER TABLE {table} ADD COLUMN {column} tsvector '
+                        f"GENERATED ALWAYS AS (to_tsvector('simple', "
+                        f"coalesce({PgVectorTableSchemeEnums.TEXT.value}, ''))) STORED"
+                    ))
+                await session.execute(sql_text(
+                    f'CREATE INDEX IF NOT EXISTS {index} '
+                    f'ON {table} USING GIN ({column})'
+                ))
         return True
 
 
@@ -489,7 +538,8 @@ class PGVectorProvider(VectorDBInterface):
                 v.{PgVectorTableSchemeEnums.TEXT.value} AS text,
                 {score_expr} AS score,
                 v.{PgVectorTableSchemeEnums.CHUNK_ID.value} AS chunk_id,
-                v.{PgVectorTableSchemeEnums.METADATA.value} AS doc_metadata
+                v.{PgVectorTableSchemeEnums.METADATA.value} AS doc_metadata,
+                c.chunk_hash AS chunk_hash
             FROM {table} AS v
             JOIN projects AS p
                 ON p.project_id = :project_id
@@ -530,15 +580,21 @@ class PGVectorProvider(VectorDBInterface):
                 result = await session.execute(query, params)
                 records = result.fetchall()
 
-        return [
-            RetrievedDocument(
-                text=record.text,
-                score=float(record.score),
-                chunk_id=record.chunk_id,
-                metadata=_parse_metadata(record.doc_metadata),
+        documents = []
+        for record in records:
+            metadata = _parse_metadata(record.doc_metadata)
+            chunk_hash = getattr(record, "chunk_hash", None)
+            if chunk_hash:
+                metadata["chunk_hash"] = chunk_hash
+            documents.append(
+                RetrievedDocument(
+                    text=record.text,
+                    score=float(record.score),
+                    chunk_id=record.chunk_id,
+                    metadata=metadata,
+                )
             )
-            for record in records
-        ]
+        return documents
 
 
     async def delete_generation_vectors(self, collection_name: str, generation_id):
