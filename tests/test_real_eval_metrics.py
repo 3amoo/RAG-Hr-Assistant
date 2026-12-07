@@ -1,4 +1,8 @@
-from evals.run_real_eval import calculate_retrieval_metrics, summarize_case_results
+from evals.run_real_eval import (
+    calculate_retrieval_metrics,
+    summarize_case_results,
+    summarize_human_review,
+)
 
 
 CORPUS = {
@@ -114,7 +118,10 @@ def test_summary_reports_retrieval_and_refusal_separately():
                 "hit_at_k": True,
                 "reciprocal_rank": 1.0,
             },
-            "answer": {"refusal_correct": True},
+            "answer": {
+                "expected_refusal": False,
+                "actual_refusal": True,
+            },
             "upstream_error": None,
         },
         {
@@ -123,7 +130,22 @@ def test_summary_reports_retrieval_and_refusal_separately():
                 "hit_at_k": False,
                 "reciprocal_rank": 0.0,
             },
-            "answer": {"refusal_correct": False},
+            "answer": {
+                "expected_refusal": True,
+                "actual_refusal": True,
+            },
+            "upstream_error": None,
+        },
+        {
+            "retrieval_metrics": {
+                "recall_at_k": 1.0,
+                "hit_at_k": True,
+                "reciprocal_rank": 1.0,
+            },
+            "answer": {
+                "expected_refusal": True,
+                "actual_refusal": False,
+            },
             "upstream_error": None,
         },
         {
@@ -134,12 +156,65 @@ def test_summary_reports_retrieval_and_refusal_separately():
     ]
 
     summary = summarize_case_results(rows)
-    assert summary["case_count"] == 3
-    assert summary["retrieval_case_count"] == 2
-    assert summary["mean_recall_at_k"] == 0.25
-    assert summary["hit_at_k_rate"] == 0.5
-    assert summary["mrr"] == 0.5
-    assert summary["refusal_accuracy"] == 0.5
+    assert summary["case_count"] == 4
+    assert summary["retrieval_case_count"] == 3
+    assert summary["mean_recall_at_k"] == 0.5
+    assert summary["hit_at_k_rate"] == 2 / 3
+    assert summary["mrr"] == 2 / 3
+    assert summary["refusal_case_count"] == 3
+    assert summary["refusal_accuracy"] == 1 / 3
+    assert summary["refusal_precision"] == 0.5
+    assert summary["refusal_recall"] == 0.5
+    assert summary["refusal_f1"] == 0.5
+    assert summary["refusal_confusion"] == {
+        "true_positive": 1,
+        "false_positive": 1,
+        "false_negative": 1,
+        "true_negative": 0,
+    }
     assert summary["upstream_error_count"] == 1
     assert summary["human_answer_correctness"] is None
     assert summary["human_semantic_citation_support"] is None
+    assert summary["human_review"]["pending_case_count"] == 3
+
+
+def test_human_review_summary_uses_only_scored_cases():
+    rows = [
+        {
+            "upstream_error": None,
+            "human_review": {
+                "answer_correct": 2,
+                "semantic_citation_support": 2,
+            },
+        },
+        {
+            "upstream_error": None,
+            "human_review": {
+                "answer_correct": 1,
+                "semantic_citation_support": 0,
+            },
+        },
+        {
+            "upstream_error": None,
+            "human_review": {
+                "answer_correct": None,
+                "semantic_citation_support": None,
+            },
+        },
+        {
+            "upstream_error": "generation_failed",
+            "human_review": {
+                "answer_correct": None,
+                "semantic_citation_support": None,
+            },
+        },
+    ]
+
+    summary = summarize_human_review(rows)
+    assert summary["reviewable_case_count"] == 3
+    assert summary["reviewed_case_count"] == 2
+    assert summary["pending_case_count"] == 1
+    assert summary["mean_answer_correctness"] == 1.5
+    assert summary["answer_correctness_score_2_rate"] == 0.5
+    assert summary["mean_semantic_citation_support"] == 1.0
+    assert summary["semantic_citation_support_score_2_rate"] == 0.5
