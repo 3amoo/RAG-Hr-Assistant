@@ -12,7 +12,7 @@ from models.db_schemes import Project, DataChunk, RetrievedDocument
 from models.RagModels import Citation, RagAnswer
 from stores.llm.LLMEnums import DocumentTypeEnum
 from stores.llm.templates.template_parser import TemplateParser
-
+from utils.chunk_header import build_chunk_embedding_text
 
 # ======================================================
 # Func.
@@ -86,12 +86,25 @@ class NLPController(BaseController):
         # step1: get collection name
         collection_name = self.create_collection_name(project_id=project.project_id)
 
-        # step2: manage items
-        texts = [ c.chunk_text for c in chunks ]
-        metadata = [ c.chunk_metadata for c in  chunks]
+        # Keep original text for storage and citation display.
+        texts = [chunk.chunk_text for chunk in chunks]
+        metadata = [chunk.chunk_metadata for chunk in chunks]
+
+        # Add contextual headers only to the embedding input.
+        embedding_texts = texts
+
+        if self.app_settings.CHUNK_CONTEXT_HEADER:
+            embedding_texts = [
+                build_chunk_embedding_text(
+                    text=chunk.chunk_text,
+                    metadata=chunk.chunk_metadata,
+                )
+                for chunk in chunks
+            ]
+
         vectors = await self._call_with_timeout(
             self.embedding_client.embed_text(
-                text=texts,
+                text=embedding_texts,
                 document_type=DocumentTypeEnum.DOCUMENT.value,
             )
         )
@@ -195,6 +208,8 @@ class NLPController(BaseController):
             doc_type=metadata.get("doc_type"),
             page=metadata.get("page"),
             section=metadata.get("section"),
+            effective_date=metadata.get("effective_date"),
+            language=metadata.get("language"),
             score=float(document.score),
             quote=document.text[: self.QUOTE_MAX_CHARS],
         )

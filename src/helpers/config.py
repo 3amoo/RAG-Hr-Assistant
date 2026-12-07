@@ -62,6 +62,7 @@ class Settings(BaseSettings):
 
     VECTOR_DB_DISTANCE_METHOD: str = "cosine"
     VECTOR_DB_PGVEC_INDEX_THRESHOLD: int = 100
+    VECTOR_DB_PGVEC_HNSW_EF_SEARCH: int = Field(default=40, ge=1, le=1000)
 
     PRIMARY_LANG: str = "en"
     DEFAULT_LANG: str = "en"

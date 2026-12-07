@@ -20,6 +20,25 @@
           </select>
         </label>
         <label class="field">
+          <span>نوع المستند (اختياري)</span>
+          <input id="upload-doc-type" type="text" maxlength="100"
+                 placeholder="مثال: سياسة، عقد، دليل">
+        </label>
+
+        <label class="field">
+          <span>تاريخ سريان المستند (اختياري)</span>
+          <input id="upload-effective-date" type="date">
+        </label>
+
+        <label class="field">
+          <span>لغة المستند</span>
+          <select id="upload-language">
+            <option value="auto">تلقائي</option>
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="field">
           <span>الملف</span>
           <input id="upload-file" name="file" type="file">
         </label>

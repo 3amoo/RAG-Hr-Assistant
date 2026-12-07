@@ -125,17 +125,17 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
                 )
                 raise Exception(f"No assets for file: {file_id}")
 
-            project_files_ids = {asset_record.asset_id: asset_record.asset_name}
+            project_assets_by_id = {asset_record.asset_id: asset_record}
         else:
             project_files = await asset_model.get_all_project_assets(
                 asset_project_id=project.project_id,
                 asset_type=AssetTypeEnum.FILE.value,
             )
-            project_files_ids = {
-                record.asset_id: record.asset_name for record in project_files
+            project_assets_by_id = {
+                record.asset_id: record for record in project_files
             }
 
-        if len(project_files_ids) == 0:
+        if len(project_assets_by_id) == 0:
             task_instance.update_state(
                 state="FAILURE",
                 meta={"signal": ResponseSignal.NO_FILES_ERROR.value},
@@ -161,7 +161,8 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
             # avoid staging rows with NULL batch id (which would look "current").
             batch_uuid = uuid.uuid4()
 
-        for asset_id, asset_name in project_files_ids.items():
+        for asset_id, asset_record in project_assets_by_id.items():
+            asset_name = asset_record.asset_name
             try:
                 file_content = process_controller.get_file_content(file_id=asset_name)
                 if file_content is None:
@@ -172,7 +173,9 @@ async def _process_project_files(task_instance, project_id: int, file_id: str,
                     file_id=asset_name,
                     chunk_size=chunk_size,
                     overlap_size=overlap_size,
+                    asset_metadata=getattr(asset_record, "asset_config", None),
                 )
+
                 if not file_chunks:
                     raise ValueError("no chunks produced from file")
 

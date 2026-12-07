@@ -106,6 +106,7 @@ def _chunk(text, asset_id=1, order=1, page=1):
         chunk_metadata={
             "source": f"asset{asset_id}",
             "page": page,
+            "page_refs": [page],
         },
         chunk_order=order,
         chunk_project_id=1,
@@ -152,6 +153,42 @@ async def test_processing_same_asset_twice_inserts_nothing_new(db_client):
 
     assert await _count(db_client) == 2
 
+@pytest.mark.asyncio
+async def test_reprocessing_same_chunk_merges_page_references(db_client):
+    model = ChunkModel(db_client)
+
+    first = await model.insert_new_chunks([
+        _chunk("repeated policy text", page=2),
+    ])
+
+    second = await model.insert_new_chunks([
+        _chunk("repeated policy text", page=8),
+    ])
+
+    assert first == {
+        "inserted": 1,
+        "skipped_duplicates": 0,
+    }
+
+    assert second == {
+        "inserted": 0,
+        "skipped_duplicates": 1,
+    }
+
+    async with db_client() as session:
+        stored_chunk = (
+            await session.execute(
+                select(DataChunk).where(
+                    DataChunk.chunk_asset_id == 1,
+                    DataChunk.chunk_hash
+                    == compute_chunk_hash("repeated policy text"),
+                )
+            )
+        ).scalar_one()
+
+    assert stored_chunk.chunk_metadata["page"] == 2
+    assert stored_chunk.chunk_metadata["page_refs"] == [2, 8]
+    assert await _count(db_client, asset_id=1) == 1
 
 @pytest.mark.asyncio
 async def test_same_text_in_different_assets_keeps_both_sources(db_client):
@@ -183,7 +220,7 @@ async def test_duplicates_inside_one_batch_are_inserted_once(db_client):
 
     stats = await model.insert_new_chunks([
         _chunk("same"),
-        _chunk("  SAME ", order=2),
+        _chunk("  same ", order=2),
         _chunk("other", order=3),
     ])
 

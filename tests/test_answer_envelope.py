@@ -46,7 +46,14 @@ async def test_answer_has_citations_and_is_not_low_confidence(language):
             "Annual leave is 25 days.",
             0.8,
             chunk_id=7,
-            metadata={"source": "leave-policy.txt", "page": 2, "doc_type": "POLICY"},
+            metadata={
+                "source": "leave-policy.txt",
+                "page": 2,
+                "doc_type": "POLICY",
+                "section": "Annual Leave",
+                "effective_date": "2025-01-01",
+                "language": "en",
+            },
         )
     ]
 
@@ -79,6 +86,9 @@ async def test_answer_has_citations_and_is_not_low_confidence(language):
     assert citation.asset_name == "leave-policy.txt"
     assert citation.page == 2
     assert citation.doc_type == "POLICY"
+    assert citation.section == "Annual Leave"
+    assert citation.effective_date == "2025-01-01"
+    assert citation.language == "en"
     assert citation.score == 0.8
     assert citation.quote == "Annual leave is 25 days."
 

@@ -4,7 +4,7 @@
 
 import uuid
 
-from sqlalchemy import delete, func, and_
+from sqlalchemy import delete, func, and_, or_
 from sqlalchemy.future import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -33,6 +33,104 @@ class ChunkModel(BaseDataModel):
     @classmethod
     async def create_instance(cls, db_client: object):
         return cls(db_client)
+    
+    @staticmethod
+    def _extract_page_refs(metadata: dict | None) -> set[int]:
+        """Extract page numbers from current and legacy chunk metadata."""
+        if not isinstance(metadata, dict):
+            return set()
+
+        candidates = []
+
+        page_refs = metadata.get("page_refs")
+        if isinstance(page_refs, (list, tuple, set)):
+            candidates.extend(page_refs)
+
+        # Include legacy fields so older chunks retain their known references.
+        candidates.extend([
+            metadata.get("page"),
+            metadata.get("page_end"),
+        ])
+
+        refs = set()
+
+        for value in candidates:
+            if value is None or isinstance(value, bool):
+                continue
+
+            try:
+                page = int(value)
+            except (TypeError, ValueError):
+                continue
+
+            if page > 0:
+                refs.add(page)
+
+        return refs
+
+    @classmethod
+    def _merge_chunk_metadata(
+        cls,
+        existing_metadata: dict | None,
+        incoming_metadata: dict | None,
+    ) -> dict:
+        """Preserve existing metadata and merge distinct page references."""
+        existing = (
+            dict(existing_metadata)
+            if isinstance(existing_metadata, dict)
+            else {}
+        )
+        incoming = (
+            dict(incoming_metadata)
+            if isinstance(incoming_metadata, dict)
+            else {}
+        )
+
+        for key, value in incoming.items():
+            if key not in existing or existing[key] is None:
+                existing[key] = value
+
+        page_refs = (
+            cls._extract_page_refs(existing_metadata)
+            | cls._extract_page_refs(incoming_metadata)
+        )
+
+        if page_refs:
+            existing["page_refs"] = sorted(page_refs)
+
+        return existing
+
+    @classmethod
+    def _dedupe_chunks_with_page_refs(cls, chunks: list) -> list:
+        """Deduplicate chunks by asset/hash while merging their page metadata."""
+        unique_chunks = []
+        chunks_by_key = {}
+
+        for chunk in chunks:
+            chunk.chunk_metadata = cls._merge_chunk_metadata(
+                {},
+                chunk.chunk_metadata,
+            )
+
+            # NULL hashes are excluded from the database's unique index.
+            # Keep these records separate as well.
+            if chunk.chunk_hash is None:
+                unique_chunks.append(chunk)
+                continue
+
+            key = (chunk.chunk_asset_id, chunk.chunk_hash)
+            existing = chunks_by_key.get(key)
+
+            if existing is None:
+                chunks_by_key[key] = chunk
+                unique_chunks.append(chunk)
+            else:
+                existing.chunk_metadata = cls._merge_chunk_metadata(
+                    existing.chunk_metadata,
+                    chunk.chunk_metadata,
+                )
+
+        return unique_chunks
 
     async def create_chunk(self, chunk: DataChunk):
         async with self.db_client() as session:
@@ -142,15 +240,19 @@ class ChunkModel(BaseDataModel):
 
 
     async def insert_new_chunks(self, chunks: list, batch_size: int = 100):
-        """Insert chunks and let PostgreSQL skip same-asset hash conflicts."""
+        """Insert unique chunks and merge page references on duplicates."""
         if batch_size < 1:
             raise ValueError("batch_size must be at least 1")
 
+        input_count = len(chunks)
+        unique_chunks = self._dedupe_chunks_with_page_refs(chunks)
         inserted = 0
+
         async with self.db_client() as session:
             async with session.begin():
-                for start in range(0, len(chunks), batch_size):
-                    batch = chunks[start:start + batch_size]
+                for start in range(0, len(unique_chunks), batch_size):
+                    batch = unique_chunks[start:start + batch_size]
+
                     rows = [
                         {
                             "chunk_text": item.chunk_text,
@@ -162,6 +264,7 @@ class ChunkModel(BaseDataModel):
                         }
                         for item in batch
                     ]
+
                     statement = (
                         pg_insert(DataChunk)
                         .values(rows)
@@ -178,12 +281,59 @@ class ChunkModel(BaseDataModel):
                         )
                         .returning(DataChunk.chunk_id)
                     )
+
                     result = await session.execute(statement)
                     inserted += len(result.fetchall())
 
+                    # Merge page references into both newly inserted rows
+                    # and existing active rows that conflicted on asset/hash.
+                    merge_items = [
+                        item
+                        for item in batch
+                        if (
+                            item.chunk_hash is not None
+                            and self._extract_page_refs(item.chunk_metadata)
+                        )
+                    ]
+
+                    if not merge_items:
+                        continue
+
+                    incoming_by_key = {
+                        (item.chunk_asset_id, item.chunk_hash): item.chunk_metadata
+                        for item in merge_items
+                    }
+
+                    conditions = [
+                        and_(
+                            DataChunk.chunk_asset_id == item.chunk_asset_id,
+                            DataChunk.chunk_hash == item.chunk_hash,
+                        )
+                        for item in merge_items
+                    ]
+
+                    existing_result = await session.execute(
+                        select(DataChunk)
+                        .where(
+                            DataChunk.chunk_batch_id.is_(None),
+                            DataChunk.chunk_retired_at.is_(None),
+                            or_(*conditions),
+                        )
+                        .with_for_update()
+                    )
+
+                    for stored_chunk in existing_result.scalars().all():
+                        key = (
+                            stored_chunk.chunk_asset_id,
+                            stored_chunk.chunk_hash,
+                        )
+                        stored_chunk.chunk_metadata = self._merge_chunk_metadata(
+                            stored_chunk.chunk_metadata,
+                            incoming_by_key[key],
+                        )
         return {
             "inserted": inserted,
-            "skipped_duplicates": len(chunks) - inserted,
+            "skipped_duplicates": input_count - inserted,
         }
 
 
@@ -208,14 +358,7 @@ class ChunkModel(BaseDataModel):
         if batch_size < 1:
             raise ValueError("batch_size must be at least 1")
 
-        seen = set()
-        unique_chunks = []
-        for chunk in chunks:
-            key = (chunk.chunk_asset_id, chunk.chunk_hash)
-            if key in seen:
-                continue
-            seen.add(key)
-            unique_chunks.append(chunk)
+        unique_chunks = self._dedupe_chunks_with_page_refs(chunks)
 
         inserted = 0
         async with self.db_client() as session:

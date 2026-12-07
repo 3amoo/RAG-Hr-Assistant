@@ -106,7 +106,10 @@ class FakeGeneration:
 
     async def generate_text(self, prompt, chat_history=None):
         # Select the first retrieved chunk ID from the rendered prompt context.
-        ids = [int(m) for m in re.findall(r"SOURCE CHUNK ID: (\\d+)", prompt)]
+        ids = [
+            int(match)
+            for match in re.findall(r"SOURCE CHUNK ID: (\d+)", prompt)
+        ]
         return GenerationResult(
             text=json.dumps(
                 {
@@ -234,6 +237,10 @@ def main() -> int:
         "refusal accuracy": (percentage(refusals), 90.0, len(refusals)),
     }
 
+    print(
+        "Synthetic offline smoke test — "
+        "not a real retrieval-quality evaluation."
+    )
     print(f"Golden questions: {len(golden)}")
     for name, (value, threshold, count) in metrics.items():
         status = "PASS" if value >= threshold else "FAIL"

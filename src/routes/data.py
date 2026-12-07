@@ -22,9 +22,11 @@ from tasks.process_workflow import process_and_push_workflow
 import uuid
 from models.ProjectIndexGenerationModel import ProjectIndexGenerationModel
 from models.ProjectIndexRunModel import ProjectIndexRunModel
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from models.DepartmentModel import DepartmentModel
+import hashlib
+
 
 
 logger = logging.getLogger('uvicorn.error')
@@ -37,7 +39,50 @@ logger = logging.getLogger('uvicorn.error')
 # - process_and_push_endpoint — queue chained process-and-index workflow
 # ======================================================
 
+async def _calculate_file_sha256(file_path: str, read_bytes: int) -> str:
+    digest = hashlib.sha256()
 
+    async with aiofiles.open(file_path, "rb") as source:
+        while chunk := await source.read(read_bytes):
+            digest.update(chunk)
+
+    return digest.hexdigest()
+
+
+async def _backfill_project_asset_hashes(
+    asset_model,
+    project_id: int,
+    project_dir_path: str,
+    read_bytes: int,
+):
+    """Hash older project files that predate the content-hash column."""
+    assets = await asset_model.get_all_project_assets(
+        asset_project_id=project_id,
+        asset_type=AssetTypeEnum.FILE.value,
+    )
+
+    for asset in sorted(assets, key=lambda item: item.asset_id):
+        if getattr(asset, "asset_content_sha256", None):
+            continue
+
+        existing_path = os.path.join(project_dir_path, asset.asset_name)
+
+        if not os.path.isfile(existing_path):
+            logger.warning(
+                "Cannot hash existing asset %s because its file is missing",
+                asset.asset_id,
+            )
+            continue
+
+        content_sha256 = await _calculate_file_sha256(
+            existing_path,
+            read_bytes,
+        )
+
+        await asset_model.set_asset_content_sha256(
+            asset_id=asset.asset_id,
+            content_sha256=content_sha256,
+        )
 
 
 data_router = APIRouter(
@@ -69,6 +114,9 @@ async def upload_data(
     file: UploadFile = File(...),
     department_id: int | None = Form(default=None),
     is_general: bool = Form(default=False),
+    doc_type: str | None = Form(default=None, max_length=100),
+    effective_date: date | None = Form(default=None),
+    language: str = Form(default="auto"),
     app_settings: Settings = Depends(get_settings),
 ):
         
@@ -131,6 +179,27 @@ async def upload_data(
                 content={"detail": "The selected department is missing or inactive."},
             )
 
+
+    language = (language or "auto").strip().lower()
+
+    if language not in {"auto", "ar", "en"}:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": "Language must be auto, ar, or en."},
+        )
+
+    asset_config = {}
+
+    if doc_type and doc_type.strip():
+        asset_config["doc_type"] = doc_type.strip()
+
+    if effective_date is not None:
+        asset_config["effective_date"] = effective_date.isoformat()
+
+    if language != "auto":
+        asset_config["language"] = language
+
+
     file_path, file_id = data_controller.generate_unique_filepath(
         orig_file_name=file.filename,
         project_id=project_id
@@ -138,33 +207,80 @@ async def upload_data(
 
     temp_path = f"{file_path}.uploading"
     max_bytes = app_settings.FILE_MAX_SIZE * data_controller.size_scale
+    digest = hashlib.sha256()
 
     try:
         written = 0
+
         async with aiofiles.open(temp_path, "wb") as f:
             while chunk := await file.read(app_settings.FILE_UPLOAD_READ_BYTES):
                 written += len(chunk)
+
                 if written > max_bytes:
-                    raise ValueError("uploaded file exceeds the configured size limit")
+                    raise ValueError(
+                        "uploaded file exceeds the configured size limit"
+                    )
+
+                digest.update(chunk)
                 await f.write(chunk)
-        os.replace(temp_path, file_path)
+
+        content_sha256 = digest.hexdigest()
+
     except Exception as e:
         if os.path.exists(temp_path):
             os.remove(temp_path)
-        logger.error(f"Error while uploading file: {e}")
+
+        logger.error("Error while uploading file: %s", e)
 
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.FILE_UPLOAD_FAILED.value
-            }
+            content={"signal": ResponseSignal.FILE_UPLOAD_FAILED.value},
+        )
+
+
+    # Populate hashes for older assets before checking the new upload.
+    try:
+        await _backfill_project_asset_hashes(
+            asset_model=asset_model,
+            project_id=project.project_id,
+            project_dir_path=project_dir_path,
+            read_bytes=app_settings.FILE_UPLOAD_READ_BYTES,
+        )
+
+        duplicate_content = await asset_model.get_asset_by_content_sha256(
+            asset_project_id=project.project_id,
+            content_sha256=content_sha256,
+        )
+
+        if duplicate_content is not None:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": (
+                        "A file with identical content already exists "
+                        "in this project."
+                    )
+                },
+            )
+
+        os.replace(temp_path, file_path)
+
+    except Exception as e:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+        logger.exception("Error while checking uploaded file content: %s", e)
+
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"signal": ResponseSignal.FILE_UPLOAD_FAILED.value},
         )
 
     # store the assets into the database
     try:
-        asset_model = await AssetModel.create_instance(
-            db_client=request.app.db_client
-        )
 
         asset_resource = Asset(
             asset_project_id=project.project_id,
@@ -174,6 +290,8 @@ async def upload_data(
             asset_size=os.path.getsize(file_path),
             department_id=department_id,
             is_general=is_general,
+            asset_config=asset_config or None,
+            asset_content_sha256=content_sha256,
         )
 
         asset_record = await asset_model.create_asset(asset=asset_resource)
@@ -185,6 +303,19 @@ async def upload_data(
 
         if os.path.exists(file_path):
             os.remove(file_path)
+
+
+        if constraint_name == "uq_assets_project_content_sha256":
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": (
+                        "A file with identical content already exists "
+                        "in this project."
+                    )
+                },
+            )
+
 
         if constraint_name == "uq_assets_project_name_key":
             return JSONResponse(

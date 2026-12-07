@@ -38,6 +38,16 @@ nlp_router = APIRouter(
 @nlp_router.post("/index/push/{project_id}")
 async def index_project(request: Request, project_id: int, push_request: PushRequest):
 
+    if int(push_request.do_reset or 0) == 1:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "detail": (
+                    "A full project reset must use the process-and-push workflow."
+                )
+            },
+        )
+
     project_model = await ProjectModel.create_instance(
         db_client=request.app.db_client
     )

@@ -17,6 +17,7 @@ POSTGRES_HOST="pgvector"
 POSTGRES_PORT=5432
 POSTGRES_MAIN_DATABASE="minihr"
 
+CHUNK_CONTEXT_HEADER=false
 # ========================= LLM Config =========================
 # Choose OPENAI, COHERE, or GEMINI for either backend.
 GENERATION_BACKEND="OPENAI"
@@ -42,6 +43,7 @@ LLM_REQUEST_TIMEOUT_SECONDS=30
 
 VECTOR_DB_DISTANCE_METHOD="cosine"
 VECTOR_DB_PGVEC_INDEX_THRESHOLD=100
+VECTOR_DB_PGVEC_HNSW_EF_SEARCH=40
 
 # ========================= Template Config =========================
 PRIMARY_LANG="en"

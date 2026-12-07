@@ -7,6 +7,9 @@ let fileInfo;
 let submitButton;
 let resultArea;
 let departmentSelect;
+let docTypeInput;
+let effectiveDateInput;
+let languageSelect;
 
 // Creates a DOM element with an optional class name and text content.
 function el(tag, className, text) {
@@ -129,7 +132,13 @@ async function runUpload() {
   submitButton.disabled = true;
   showLoading();
 
-  const result = await uploadFile(file, { departmentId, isGeneral });
+  const result = await uploadFile(file, {
+    departmentId,
+    isGeneral,
+    docType: docTypeInput?.value || "",
+    effectiveDate: effectiveDateInput?.value || "",
+    language: languageSelect?.value || "auto",
+  });
 
   if (result.error) {
     showAlert("error", result.error);
@@ -156,6 +165,9 @@ export async function initUpload() {
   submitButton = document.getElementById("upload-button");
   resultArea = document.getElementById("upload-result");
   departmentSelect = document.getElementById("upload-department");
+  docTypeInput = document.getElementById("upload-doc-type");
+  effectiveDateInput = document.getElementById("upload-effective-date");
+  languageSelect = document.getElementById("upload-language");
 
   submitButton.disabled = true;
   const departmentsLoaded = departmentSelect

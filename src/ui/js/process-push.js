@@ -1,7 +1,7 @@
-// Starts the chained process-and-index workflow for a stored file.
+// Starts the chained process-and-index workflow for a stored file
+// or a full-project reset.
 import { processAndPush, initProcessPage } from "./common.js";
 
-// Wires the shared process form to the process-and-push endpoint.
 export function initProcessPush() {
   initProcessPage({
     submit: processAndPush,
@@ -9,6 +9,8 @@ export function initProcessPush() {
     taskIdKey: "workflow_task_id",
     taskLabel: "معرّف سير العمل",
     successTitle: "تم بدء المعالجة والفهرسة",
-    successNote: "بدأ سير عمل في الخلفية؛ قد يستغرق الفهرس وقتًا حتى يمتلئ. حدّث صفحة معلومات الفهرس لمتابعة نمو عدد السجلات.",
+    successNote:
+      "بدأ سير العمل في الخلفية. عند إعادة بناء المشروع، يظل الفهرس القديم متاحًا حتى تفعيل الفهرس الجديد.",
+    allowProjectReset: true,
   });
 }

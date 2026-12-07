@@ -2,7 +2,6 @@
 import { pushIndex, el, showTaskResult } from "./common.js";
 
 let form;
-let resetInput;
 let button;
 let resultArea;
 
@@ -52,7 +51,7 @@ async function runPush() {
   button.disabled = true;
   showLoading();
 
-  const result = await pushIndex({ do_reset: resetInput.checked ? 1 : 0 });
+  const result = await pushIndex({ do_reset: 0 });
 
   if (result.status === 0 || result.status >= 500) {
     // This route has no 503 guard; a broker failure may be a 500 or a network error.
@@ -75,7 +74,6 @@ async function runPush() {
 // Wires up the push form.
 export function initPush() {
   form = document.getElementById("push-form");
-  resetInput = document.getElementById("push-do-reset");
   button = document.getElementById("push-button");
   resultArea = document.getElementById("push-result");
 
