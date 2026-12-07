@@ -5,7 +5,7 @@ from sqlalchemy.dialects import postgresql
 
 from models.ChunkModel import ChunkModel
 from utils.chunk_hash import compute_chunk_hash, normalize_chunk_text
-
+import uuid
 
 # ---------------------------------------------------------
 # Fake database result
@@ -17,6 +17,12 @@ class _Result:
 
     def fetchall(self):
         return [(i,) for i in range(self.count)]
+    
+    def scalars(self):
+        return self
+
+    def all(self):
+        return []
 
 
 # ---------------------------------------------------------
@@ -57,6 +63,11 @@ class _Session:
         return _Transaction()
 
     async def execute(self, statement, rows=None):
+        groups = getattr(statement, "_multi_values", ()) or ()
+
+        if not groups:
+            return _Result(0)
+
         if rows is None:
             rows = _extract_insert_rows(statement)
 
@@ -113,19 +124,20 @@ class _DbClient:
 # Test chunk factory
 # ---------------------------------------------------------
 
-def _chunk(text, asset_id=1, order=1):
+def _chunk(text, asset_id=1, order=1, page=1, batch_id=None):
     return SimpleNamespace(
         chunk_text=text,
         chunk_metadata={
             "source": "a.txt",
-            "page": 1,
+            "page": page,
+            "page_refs": [page],
         },
         chunk_order=order,
         chunk_project_id=1,
         chunk_asset_id=asset_id,
         chunk_hash=compute_chunk_hash(text),
+        chunk_batch_id=batch_id,
     )
-
 
 # =========================================================
 # Hash tests
@@ -257,3 +269,53 @@ async def test_zero_batch_size_is_rejected():
             [_chunk("a")],
             batch_size=0,
         )
+
+@pytest.mark.asyncio
+async def test_duplicate_input_chunks_merge_page_refs_before_insert():
+    session = _Session()
+    model = ChunkModel(_DbClient(session))
+
+    stats = await model.insert_new_chunks([
+        _chunk("same text", order=1, page=2),
+        _chunk("same text", order=2, page=8),
+    ])
+
+    assert stats == {
+        "inserted": 1,
+        "skipped_duplicates": 1,
+    }
+
+    assert len(session.calls) == 1
+
+    _, rows = session.calls[0]
+
+    assert len(rows) == 1
+    assert rows[0]["chunk_metadata"]["page"] == 2
+    assert rows[0]["chunk_metadata"]["page_refs"] == [2, 8]
+
+
+@pytest.mark.asyncio
+async def test_staged_duplicates_merge_page_refs_before_insert():
+    session = _Session()
+    model = ChunkModel(_DbClient(session))
+
+    batch_id = uuid.UUID("00000000-0000-0000-0000-000000000001")    
+
+    stats = await model.insert_staged_chunks([
+        _chunk("same text", order=1, page=2, batch_id=batch_id),
+        _chunk("same text", order=2, page=8, batch_id=batch_id),
+    ])
+
+    assert stats == {
+        "inserted": 1,
+        "skipped_duplicates": 1,
+    }
+
+    assert len(session.calls) == 1
+
+    _, rows = session.calls[0]
+
+    assert len(rows) == 1
+    assert rows[0]["chunk_metadata"]["page"] == 2
+    assert rows[0]["chunk_metadata"]["page_refs"] == [2, 8]
+    assert rows[0]["chunk_batch_id"] == batch_id

@@ -307,9 +307,11 @@ class ProcessController(BaseController):
             ]
 
             if overlapping_pages:
+                # Preserve every page containing this chunk.
+                metadata["page_refs"] = sorted(set(overlapping_pages))
                 metadata["page"] = overlapping_pages[0]
 
-                # Only add page_end when the chunk crosses pages.
+                # Keep the existing fields for backward compatibility.
                 if overlapping_pages[-1] != overlapping_pages[0]:
                     metadata["page_end"] = overlapping_pages[-1]
 

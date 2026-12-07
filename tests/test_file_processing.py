@@ -296,6 +296,7 @@ def test_sentence_continuing_across_pages_stays_together(process_controller):
     assert chunks[0].metadata["source"] == "leave_policy.pdf"
     assert chunks[0].metadata["page"] == 1
     assert chunks[0].metadata["page_end"] == 2
+    assert chunks[0].metadata["page_refs"] == [1, 2]
 
 
 def test_chunk_within_one_page_has_no_page_end(process_controller):
@@ -408,6 +409,7 @@ def test_one_page_pdf_preserves_page_metadata(process_controller):
     assert chunks[0].page_content == "Employee attendance policy."
     assert chunks[0].metadata["page"] == 1
     assert "page_end" not in chunks[0].metadata
+    assert chunks[0].metadata["page_refs"] == [1]
 
 
 def test_empty_page_between_populated_pages(process_controller):
@@ -527,6 +529,7 @@ def test_chunk_crossing_multiple_pages_has_correct_page_range(
     assert len(chunks) == 1
     assert chunks[0].metadata["page"] == 1
     assert chunks[0].metadata["page_end"] == 3
+    assert chunks[0].metadata["page_refs"] == [1, 2, 3]
 
 
 
