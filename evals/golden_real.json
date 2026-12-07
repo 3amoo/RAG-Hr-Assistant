@@ -1,0 +1,2383 @@
+{
+  "dataset_id": "nilebridge_hr_handbook_v1",
+  "dataset_version": 1,
+  "title": "NileBridge Digital Services — Synthetic Bilingual HR Golden Dataset",
+  "created_from": "NileBridge_HR_Handbook_Bilingual.txt",
+  "source_notice": {
+    "synthetic": true,
+    "legal_advice": false,
+    "description": "Fictional test company and synthetic policy content. This dataset evaluates the RAG pipeline against a controlled test corpus; it does not represent real employer policy or Egyptian law.",
+    "source_effective_date": "2026-12-01",
+    "source_version": "1.0"
+  },
+  "corpus_documents": [
+    {
+      "document_id": "nilebridge_hr_en",
+      "path": "evals/data/nilebridge_hr_handbook_en.txt",
+      "language": "en",
+      "source_version": "1.0",
+      "effective_date": "2026-12-01",
+      "sections": [
+        "HR-00",
+        "HR-01",
+        "HR-02",
+        "HR-03",
+        "HR-04",
+        "HR-05",
+        "HR-06",
+        "HR-07",
+        "HR-08",
+        "HR-09",
+        "HR-10",
+        "HR-11",
+        "HR-12",
+        "HR-13",
+        "HR-14",
+        "HR-15",
+        "HR-16",
+        "HR-17",
+        "HR-18",
+        "HR-19",
+        "HR-20",
+        "HR-21",
+        "HR-22",
+        "HR-23",
+        "HR-24",
+        "HR-25",
+        "HR-26"
+      ]
+    },
+    {
+      "document_id": "nilebridge_hr_ar",
+      "path": "evals/data/nilebridge_hr_handbook_ar.txt",
+      "language": "ar",
+      "source_version": "1.0",
+      "effective_date": "2026-12-01",
+      "sections": [
+        "HR-00",
+        "HR-01",
+        "HR-02",
+        "HR-03",
+        "HR-04",
+        "HR-05",
+        "HR-06",
+        "HR-07",
+        "HR-08",
+        "HR-09",
+        "HR-10",
+        "HR-11",
+        "HR-12",
+        "HR-13",
+        "HR-14",
+        "HR-15",
+        "HR-16",
+        "HR-17",
+        "HR-18",
+        "HR-19",
+        "HR-20",
+        "HR-21",
+        "HR-22",
+        "HR-23",
+        "HR-24",
+        "HR-25",
+        "HR-26"
+      ]
+    }
+  ],
+  "case_count": 98,
+  "scenario_count": 49,
+  "language_counts": {
+    "en": 49,
+    "ar": 49
+  },
+  "cases": [
+    {
+      "id": "NB-EN-001",
+      "scenario_id": "NB-001",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 1,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How many annual leave days does a full-time employee accrue monthly?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "1.75 working days each month; the annual company benefit is 21 days. Check the HR system for the actual balance. (HR-09)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-09",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-001",
+      "scenario_id": "NB-001",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 1,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "كم يوم إجازة سنوية يكتسب الموظف شهرياً؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "1.75 يوم عمل شهرياً؛ والميزة السنوية 21 يوماً. راجع نظام HR لمعرفة الرصيد الفعلي. (HR-09)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-09",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-002",
+      "scenario_id": "NB-002",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 2,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What is the annual leave carry-over limit?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Up to five unused annual-leave days may carry into the next year and should normally be used by 31 March. An exception requires HR approval. (HR-09)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-09",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-002",
+      "scenario_id": "NB-002",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 2,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما الحد الأقصى لترحيل الإجازة السنوية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يمكن ترحيل ما يصل إلى خمسة أيام سنوية غير مستخدمة إلى السنة التالية، وينبغي استخدامها عادة قبل 31 مارس. ويتطلب الاستثناء موافقة HR. (HR-09)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-09",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-003",
+      "scenario_id": "NB-003",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 3,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What is the payroll cut-off?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "The 15th calendar day of each month. Changes received after it normally move to the next payroll cycle. (HR-12)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-003",
+      "scenario_id": "NB-003",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 3,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما موعد إغلاق الرواتب؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "اليوم التقويمي الخامس عشر من كل شهر. والتغييرات التي تصل بعده تنتقل عادة إلى دورة الرواتب التالية. (HR-12)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-004",
+      "scenario_id": "NB-004",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 4,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "When is salary normally paid?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Salary is normally transferred on the last business day of each month. (HR-12)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-004",
+      "scenario_id": "NB-004",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 4,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "متى يُدفع الراتب عادة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يُحوّل الراتب عادة في آخر يوم عمل من كل شهر. (HR-12)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-005",
+      "scenario_id": "NB-005",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 5,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How many paid personal leave days are provided?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Three per calendar year. Unused personal days do not carry over and are not paid out. (HR-09)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-09",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-005",
+      "scenario_id": "NB-005",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 5,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "كم يوم إجازة شخصية مدفوعة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "ثلاثة أيام في السنة التقويمية. ولا تُرحل الأيام غير المستخدمة ولا تُصرف نقداً. (HR-09)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-09",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-006",
+      "scenario_id": "NB-006",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 6,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How many company sick days are described?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Up to ten paid company sick days per calendar year, separate from any greater statutory entitlement. (HR-10)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-10",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-006",
+      "scenario_id": "NB-006",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 6,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "كم يوم مرضي توفره الشركة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "حتى عشرة أيام مرضية مدفوعة في السنة، بشكل منفصل عن أي استحقاق قانوني أكبر. (HR-10)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-10",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-007",
+      "scenario_id": "NB-007",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 7,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "When is a medical certificate normally required?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "After more than two consecutive scheduled working days of absence, when law requires it, or when HR reasonably needs it. (HR-10)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-10",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-007",
+      "scenario_id": "NB-007",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 7,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "متى تُطلب الشهادة الطبية عادة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "بعد أكثر من يومي عمل مجدولين متتاليين، أو إذا فرض القانون ذلك، أو احتاجتها HR بصورة معقولة. (HR-10)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-10",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-008",
+      "scenario_id": "NB-008",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 8,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What is the standard probation period?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "90 calendar days from the start date unless the signed agreement and law provide otherwise. (HR-05)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-05",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-008",
+      "scenario_id": "NB-008",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 8,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما مدة الاختبار القياسية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "90 يوماً تقويمياً من تاريخ البدء ما لم ينص العقد والقانون على غير ذلك. (HR-05)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-05",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-009",
+      "scenario_id": "NB-009",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 9,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Can a manager extend probation verbally?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. The extension must be permitted by the agreement and law and approved in writing by HR and the authorized business leader before the original period ends. (HR-05)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-05",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-009",
+      "scenario_id": "NB-009",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 9,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يمكن تمديد فترة الاختبار شفهياً؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. يجب أن يسمح العقد والقانون بالتمديد وأن توافق HR وقائد العمل المخول كتابة قبل انتهاء المدة الأصلية. (HR-05)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-05",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-010",
+      "scenario_id": "NB-010",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 10,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What are the default hybrid days?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "For eligible Cairo roles: onsite Tuesday–Thursday and remote Monday and Friday. The approved written HR arrangement controls. (HR-08)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-08",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-010",
+      "scenario_id": "NB-010",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 10,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما أيام العمل الهجين الافتراضية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "للوظائف المؤهلة في القاهرة: المكتب الثلاثاء إلى الخميس، وعن بُعد الاثنين والجمعة. والترتيب المكتوب المعتمد في HR هو المرجع. (HR-08)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-08",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-011",
+      "scenario_id": "NB-011",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 11,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Can an employee work remotely from another country?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Not by default. Written HR and authorized leader approval is required after legal, tax, security, and operational review. (HR-08)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-08",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-011",
+      "scenario_id": "NB-011",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 11,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يمكن العمل عن بُعد من دولة أخرى؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "ليس تلقائياً. يلزم اعتماد مكتوب من HR والقائد المخول بعد مراجعة القانون والضرائب والأمن والتشغيل. (HR-08)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-08",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-012",
+      "scenario_id": "NB-012",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 12,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Does staying late count as overtime automatically?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. Overtime normally requires advance written manager and department-head approval. (HR-07)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-07",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-012",
+      "scenario_id": "NB-012",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 12,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل البقاء بعد الدوام يُعد عملاً إضافياً تلقائياً؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. يتطلب العمل الإضافي عادة موافقة مكتوبة مسبقة من المدير ورئيس القطاع. (HR-07)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-07",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-013",
+      "scenario_id": "NB-013",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 13,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Does this handbook define an overtime pay rate?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. The handbook defines no universal overtime rate. Approved extra hours are compensated under applicable law and the employee agreement. (HR-07)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-07",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-013",
+      "scenario_id": "NB-013",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 13,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يحدد الدليل معدل أجر العمل الإضافي؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. لا يحدد الدليل معدلاً موحداً للعمل الإضافي. تُعوض الساعات الإضافية المعتمدة وفق القانون والعقد. (HR-07)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-07",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-014",
+      "scenario_id": "NB-014",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 14,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How long does HR have to acknowledge a harassment report?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "The target is two business days; initial assessment is targeted within ten business days. (HR-17)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-17",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-014",
+      "scenario_id": "NB-014",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 14,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "متى تؤكد HR استلام بلاغ التحرش؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "الهدف خلال يومي عمل، والتقييم الأولي خلال عشرة أيام عمل. (HR-17)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-17",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-015",
+      "scenario_id": "NB-015",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 15,
+      "language": "en",
+      "category": "multi_evidence",
+      "question": "My manager is the subject of my complaint. Who do I contact?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Contact an HR Business Partner or confidential People Operations mailbox directly. If the Head of People is involved, contact the Managing Director or independent reviewer. (HR-17, HR-25)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-17",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-25",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-015",
+      "scenario_id": "NB-015",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 15,
+      "language": "ar",
+      "category": "multi_evidence",
+      "question": "مديري هو الشخص محل الشكوى، بمن أتواصل؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "تواصل مباشرة مع شريك أعمال HR أو صندوق عمليات الموارد البشرية السري. وإذا كان رئيس الموارد البشرية طرفاً، فتواصل مع العضو المنتدب أو المراجع المستقل. (HR-17, HR-25)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-17",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-25",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-016",
+      "scenario_id": "NB-016",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 16,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Within how many working days may a formal disciplinary outcome be appealed?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "A formal outcome may be appealed within five working days. (HR-16)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-16",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-016",
+      "scenario_id": "NB-016",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 16,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "خلال كم يوم عمل يمكن التظلم من نتيجة تأديبية رسمية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يمكن التظلم من النتيجة الرسمية خلال خمسة أيام عمل. (HR-16)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-16",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-017",
+      "scenario_id": "NB-017",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 17,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What is the gift declaration threshold?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Gifts estimated above EGP 2,000 must be declared within five working days. Cash gifts and gifts intended to influence a decision are prohibited regardless of value. (HR-16)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-16",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-017",
+      "scenario_id": "NB-017",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 17,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما حد الإفصاح عن الهدايا؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يجب الإفصاح عن الهدايا التي تتجاوز قيمتها التقديرية 2,000 جنيه خلال خمسة أيام عمل. وتحظر الهدايا النقدية والهدايا التي تهدف إلى التأثير في قرار مهما كانت قيمتها. (HR-16)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-16",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-018",
+      "scenario_id": "NB-018",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 18,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "When are performance reviews held?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Twice yearly, normally in January and July. Goals should be agreed within 30 calendar days after joining, role change, or cycle start. (HR-15)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-15",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-018",
+      "scenario_id": "NB-018",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 18,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "متى تُعقد مراجعات الأداء؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "مرتين سنوياً، عادة في يناير ويوليو. ويجب الاتفاق على الأهداف خلال 30 يوماً من الانضمام أو تغيير الدور أو بدء الدورة. (HR-15)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-15",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-019",
+      "scenario_id": "NB-019",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 19,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How long does a normal PIP last?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Normally 30–60 calendar days, with measurable milestones, support, check-ins, and HR review. (HR-15)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-15",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-019",
+      "scenario_id": "NB-019",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 19,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما مدة خطة تحسين الأداء المعتادة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "عادة من 30 إلى 60 يوماً تقويمياً، مع مراحل قابلة للقياس ودعم ومتابعات ومراجعة HR. (HR-15)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-15",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-020",
+      "scenario_id": "NB-020",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 20,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How long does HR take to acknowledge a normal ticket?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Within two business days, with an answer or status update targeted within five business days. (HR-18)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-18",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-020",
+      "scenario_id": "NB-020",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 20,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "كم يستغرق تأكيد تذكرة HR العادية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "خلال يومي عمل، مع استهداف إجابة أو تحديث خلال خمسة أيام عمل. (HR-18)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-18",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-021",
+      "scenario_id": "NB-021",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 21,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How long does a grievance review normally take?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Initial assessment is targeted within ten business days; a standard review within 20 business days. (HR-18)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-18",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-021",
+      "scenario_id": "NB-021",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 21,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "كم تستغرق مراجعة التظلم عادة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "التقييم الأولي خلال عشرة أيام عمل، والمراجعة العادية خلال 20 يوم عمل. (HR-18)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-18",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-022",
+      "scenario_id": "NB-022",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 22,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What notice period applies to resignation?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "The signed agreement and mandatory law determine it; the handbook sets no universal notice period. (HR-22)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-22",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-022",
+      "scenario_id": "NB-022",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 22,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما مدة الإخطار عند الاستقالة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يحددها العقد والقانون الإلزامي؛ ولا يضع الدليل مدة موحدة. (HR-22)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-22",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-023",
+      "scenario_id": "NB-023",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 23,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Can a departing employee hand over passwords?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. IT must reassign system ownership; departing employees must not transfer passwords. (HR-22)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-22",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-023",
+      "scenario_id": "NB-023",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 23,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يسلم الموظف المغادر كلمات المرور؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. تتولى IT إعادة تعيين ملكية الأنظمة، ولا يجوز للموظف المغادر نقل كلمات المرور. (HR-22)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-22",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-024",
+      "scenario_id": "NB-024",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 24,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "How early must a travel advance be requested?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "At least seven business days before departure; reconcile it within ten calendar days after the trip ends. (HR-24)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-24",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-024",
+      "scenario_id": "NB-024",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 24,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "قبل كم يوم تطلب سلفة السفر؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "قبل المغادرة بسبعة أيام عمل على الأقل، وتُسوى خلال عشرة أيام تقويمية بعد انتهاء الرحلة. (HR-24)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-24",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-025",
+      "scenario_id": "NB-025",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 25,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What is the deadline for expense claims?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Within ten calendar days after the expense or trip end, whichever is later. (HR-24)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-24",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-025",
+      "scenario_id": "NB-025",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 25,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما مهلة مطالبة المصروفات؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "خلال عشرة أيام تقويمية من المصروف أو انتهاء الرحلة، أيهما أبعد. (HR-24)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-24",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-026",
+      "scenario_id": "NB-026",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 26,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "What approval is required for a course costing EGP 12,000?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "A course costing more than EGP 10,000 also requires Head of People approval. The manager confirms relevance, the department head approves the budget, HR Learning checks policy alignment, and Finance confirms payment. (HR-14)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-14",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-026",
+      "scenario_id": "NB-026",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 26,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "ما اعتماد دورة تكلفتها 12 ألف جنيه؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "تتطلب الدورة التي تتجاوز تكلفتها 10,000 جنيه أيضاً موافقة رئيس الموارد البشرية. يؤكد المدير صلة الدورة بالعمل، ويعتمد رئيس القطاع الميزانية، وتراجع HR Learning توافق السياسة، وتؤكد المالية الدفع. (HR-14)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-14",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-027",
+      "scenario_id": "NB-027",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 27,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "When should I share a summary after company-funded training?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Within 20 working days after completing the course. (HR-14)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-14",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-027",
+      "scenario_id": "NB-027",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 27,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "متى أشارك ملخصاً بعد التدريب الذي تموله الشركة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "خلال 20 يوم عمل من إكمال الدورة. (HR-14)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-14",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-028",
+      "scenario_id": "NB-028",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 28,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Does arriving at 10 a.m. under flex time reduce required hours?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. The employee still completes eight working hours, takes the unpaid meal break, and is available during core hours 10 a.m.–3 p.m. (HR-06)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-06",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-028",
+      "scenario_id": "NB-028",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 28,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل الحضور 10 صباحاً يقلل ساعات العمل المطلوبة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. يجب إكمال ثماني ساعات عمل وأخذ استراحة الطعام غير المدفوعة والتواجد من 10 صباحاً إلى 3 مساءً. (HR-06)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-06",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-029",
+      "scenario_id": "NB-029",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 29,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Can hybrid days be changed verbally?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. Changes should be communicated in writing with an effective date; the HR-recorded arrangement controls. (HR-08)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-08",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-029",
+      "scenario_id": "NB-029",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 29,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يمكن تغيير أيام العمل الهجين شفهياً؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. يجب إبلاغ التغيير كتابة مع تاريخ السريان؛ والترتيب المسجل في HR هو المرجع. (HR-08)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-08",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-030",
+      "scenario_id": "NB-030",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 30,
+      "language": "en",
+      "category": "multi_evidence",
+      "question": "A bank account change was sent on the 18th. When will it normally apply?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "The bank details must be updated through the secure HR form. If the change is approved and received after the 15th calendar-day payroll cut-off, it normally enters the next payroll cycle; confirm the individual status with HR/Finance. (HR-02, HR-12)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-02",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-030",
+      "scenario_id": "NB-030",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 30,
+      "language": "ar",
+      "category": "multi_evidence",
+      "question": "أُرسل تغيير الحساب البنكي يوم 18، متى يسري؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يجب تحديث البيانات البنكية عبر نموذج HR الآمن. وإذا اعتُمد التغيير ووصل بعد موعد إغلاق الرواتب في اليوم التقويمي 15، فإنه يدخل عادة دورة الرواتب التالية؛ أكّد الحالة الفردية مع HR والمالية. (HR-02, HR-12)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-02",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-031",
+      "scenario_id": "NB-031",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 31,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Does a missed attendance punch automatically mean unpaid time?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. A missed attendance punch is not automatically unpaid time; the manager verifies the actual hours before correction. (HR-06)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-06",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-031",
+      "scenario_id": "NB-031",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 31,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل نسيان تسجيل الحضور يعني خصماً تلقائياً؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. نسيان تسجيل الحضور لا يعني تلقائياً أن الوقت غير مدفوع؛ ويتحقق المدير من ساعات العمل الفعلية قبل التصحيح. (HR-06)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-06",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-032",
+      "scenario_id": "NB-032",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 32,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Must a near miss be reported if nobody was injured?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Yes. Report near misses, unsafe conditions, injuries, property damage, and security concerns to the manager and Facilities. (HR-19)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-19",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-032",
+      "scenario_id": "NB-032",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 32,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يجب الإبلاغ عن حادث وشيك دون إصابة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "نعم. أبلغ المدير والمرافق عن الحوادث الوشيكة والحالات غير الآمنة والإصابات وتلف الممتلكات والمخاوف الأمنية. (HR-19)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-19",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-033",
+      "scenario_id": "NB-033",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 33,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Can my manager see my full medical diagnosis for an adjustment?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "The manager receives only information needed to implement the adjustment. HR stores medical details separately with restricted access. (HR-20)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-20",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-033",
+      "scenario_id": "NB-033",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 33,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يحق لمديري معرفة التشخيص الطبي الكامل؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "يتلقى المدير المعلومات اللازمة لتنفيذ الترتيب فقط. وتحفظ HR التفاصيل الطبية منفصلة مع تقييد الوصول. (HR-20)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-20",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-034",
+      "scenario_id": "NB-034",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 34,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Can I apply for an internal job before six months in my role?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Six months is a normal guideline, not an absolute rule. Department heads may approve an exception with HR review. (HR-21)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-21",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-034",
+      "scenario_id": "NB-034",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 34,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يمكن التقدم لوظيفة داخلية قبل ستة أشهر؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "ستة أشهر إرشاد معتاد وليست قاعدة مطلقة. ويمكن لرؤساء القطاعات اعتماد استثناء بعد مراجعة HR. (HR-21)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-21",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-035",
+      "scenario_id": "NB-035",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 35,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Does a good rating guarantee promotion?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. A good performance rating alone does not guarantee promotion. Promotion requires an approved vacancy or role redesign, documented selection, budget approval, and a written change letter. (HR-21)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-21",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-035",
+      "scenario_id": "NB-035",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 35,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يضمن التقييم الجيد الترقية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. لا يضمن تقييم الأداء الجيد وحده الترقية. تتطلب الترقية شاغراً معتمداً أو إعادة تصميم للدور واختياراً موثقاً وموافقة ميزانية وخطاب تغيير مكتوب. (HR-21)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-21",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-036",
+      "scenario_id": "NB-036",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 36,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "I sent a payslip to the wrong person. What should I do?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Report it immediately to IT Security and HR. Do not delete messages or conceal the incident. (HR-23)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-23",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-036",
+      "scenario_id": "NB-036",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 36,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "أرسلت كشف راتب لشخص خطأ، ماذا أفعل؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "أبلغ أمن المعلومات وHR فوراً. لا تحذف الرسائل ولا تخفِ الحادث. (HR-23)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-23",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-037",
+      "scenario_id": "NB-037",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 37,
+      "language": "en",
+      "category": "multi_evidence",
+      "question": "Who owns payroll calculation, HR or Finance?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "Finance owns payroll calculations and payment execution; HR owns employee status and approved people changes. (HR-12, HR-25)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-25",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-037",
+      "scenario_id": "NB-037",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 37,
+      "language": "ar",
+      "category": "multi_evidence",
+      "question": "من يحسب الرواتب، HR أم المالية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "تتولى المالية حساب الرواتب وتنفيذ الدفع، وتتولى HR حالة الموظف وتغييرات الأفراد المعتمدة. (HR-12, HR-25)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-12",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-25",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-038",
+      "scenario_id": "NB-038",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 38,
+      "language": "en",
+      "category": "multi_evidence",
+      "question": "Who receives a grievance about the Head of People?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "The Managing Director or designated independent reviewer. (HR-18, HR-25)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-18",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-25",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-038",
+      "scenario_id": "NB-038",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 38,
+      "language": "ar",
+      "category": "multi_evidence",
+      "question": "إلى من أقدم تظلماً ضد رئيس الموارد البشرية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "إلى العضو المنتدب أو المراجع المستقل المحدد. (HR-18, HR-25)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-18",
+          "evidence_role": "supports"
+        },
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-25",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-039",
+      "scenario_id": "NB-039",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 39,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Is company-funded training always repayable after resignation?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. Repayment is required only under a separate lawful written agreement. (HR-14)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-14",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-039",
+      "scenario_id": "NB-039",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 39,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل يجب دائماً رد تكلفة التدريب عند الاستقالة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. لا يلزم السداد إلا بموجب اتفاق مكتوب منفصل ومتوافق مع القانون. (HR-14)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-14",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-040",
+      "scenario_id": "NB-040",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 40,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Does an employee referral guarantee an interview?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. A referral does not guarantee an interview or offer; candidates are assessed against the same core criteria. (HR-03)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-03",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-040",
+      "scenario_id": "NB-040",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 40,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل ترشيح موظف يضمن مقابلة؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. الترشيح لا يضمن مقابلة أو عرضاً؛ ويُقيّم المتقدمون وفق المعايير الأساسية نفسها. (HR-03)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-03",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-041",
+      "scenario_id": "NB-041",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 41,
+      "language": "en",
+      "category": "single_evidence",
+      "question": "Are the policies in this file Egyptian legal requirements?",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "No. They are fictional company rules for RAG testing. Applicable law and signed agreements take precedence. (HR-00)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-00",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-AR-041",
+      "scenario_id": "NB-041",
+      "source": "provided_reference_case_reviewed_against_policy_sections",
+      "source_case_number": 41,
+      "language": "ar",
+      "category": "single_evidence",
+      "question": "هل السياسات في الملف متطلبات قانونية مصرية؟",
+      "expected_answerable": true,
+      "expected_refusal": false,
+      "reference_answer": "لا. إنها قواعد شركة افتراضية لاختبار RAG. ويسود القانون واجب التطبيق والعقود الموقعة. (HR-00)",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-00",
+          "evidence_role": "supports"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "reference_answer_provided"
+      }
+    },
+    {
+      "id": "NB-EN-U01",
+      "scenario_id": "NB-U01",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "What exact EGP amount per hour does NileBridge pay for approved overtime?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not specify a universal overtime rate. It says approved extra hours are compensated under applicable law and the employee agreement. HR/Finance must confirm the applicable terms.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-07",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U01",
+      "scenario_id": "NB-U01",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "ما المبلغ المحدد بالجنيه لكل ساعة عمل إضافية معتمدة؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يحدد هذا الدليل معدلاً موحداً للعمل الإضافي. ويذكر أن الساعات الإضافية المعتمدة تُعوض وفق القانون والعقد. يجب على HR والمالية تأكيد الشروط المطبقة.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-07",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U02",
+      "scenario_id": "NB-U02",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "How many paid maternity-leave days does every employee receive under this handbook?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not give one universal number of maternity-leave days. Pregnancy, maternity, paternity, adoption, and other family leave follow applicable law and the signed agreement. Contact HR to confirm individual eligibility.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-11",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U02",
+      "scenario_id": "NB-U02",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "كم عدد أيام إجازة الأمومة المدفوعة التي يحصل عليها كل موظف وفق هذا الدليل؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يحدد هذا الدليل عدداً موحداً لأيام إجازة الأمومة. تخضع إجازات الحمل والأمومة والأبوة والتبني والإجازات الأسرية للقانون والعقد الموقع. تواصل مع HR لتأكيد الأهلية الفردية.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-11",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U03",
+      "scenario_id": "NB-U03",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "What is the exact EGP medical-insurance reimbursement limit for dental treatment?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not specify a dental reimbursement amount. Medical plan limits and exclusions are controlled by the insurer's plan documents; request the current plan details from HR.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-13",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U03",
+      "scenario_id": "NB-U03",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "ما الحد الأقصى المحدد بالجنيه لتعويض علاج الأسنان من التأمين الطبي؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يحدد هذا الدليل مبلغاً لتعويض علاج الأسنان. تخضع حدود الخطة الطبية والاستثناءات لوثائق شركة التأمين؛ اطلب تفاصيل الخطة الحالية من HR.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-13",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U04",
+      "scenario_id": "NB-U04",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "How many calendar days of resignation notice must every employee give?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not set a universal resignation notice period. The signed agreement and mandatory law determine the applicable period. HR should confirm the employee's terms.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-22",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U04",
+      "scenario_id": "NB-U04",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "كم يوماً تقويمياً يجب على كل موظف تقديمها كمهلة إخطار عند الاستقالة؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يحدد هذا الدليل مهلة إخطار موحدة للاستقالة. يحدد العقد الموقع والقانون الإلزامي المدة المطبقة. يجب على HR تأكيد شروط الموظف.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-22",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U05",
+      "scenario_id": "NB-U05",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "What exact formula calculates every employee's final settlement, including unused leave and deductions?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not provide a universal final-settlement formula. Final payment and leave treatment depend on applicable law and the signed agreement; Finance/HR must review the individual case.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-22",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U05",
+      "scenario_id": "NB-U05",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "ما المعادلة الدقيقة لحساب التسوية النهائية لكل موظف، بما في ذلك الإجازات غير المستخدمة والاستقطاعات؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يقدم هذا الدليل معادلة موحدة للتسوية النهائية. يعتمد الدفع النهائي ومعالجة الإجازات على القانون والعقد الموقع؛ ويجب على المالية وHR مراجعة الحالة الفردية.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-22",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U06",
+      "scenario_id": "NB-U06",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "What fixed monthly internet allowance does every employee receive?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not specify a fixed monthly internet allowance for every employee. A connectivity allowance applies only to approved roles where the amount and eligibility are documented; confirm the employee's terms with HR.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-13",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U06",
+      "scenario_id": "NB-U06",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "ما بدل الإنترنت الشهري الثابت الذي يحصل عليه كل موظف؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يحدد هذا الدليل بدل إنترنت شهرياً ثابتاً لكل موظف. ينطبق بدل الاتصال فقط على الوظائف المعتمدة التي تم توثيق مبلغها وأهليتها؛ يرجى تأكيد شروط الموظف مع HR.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-13",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U07",
+      "scenario_id": "NB-U07",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "Which medical insurer and provider network are guaranteed for every employee?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook does not name a medical insurer or guarantee one provider network for every employee. The insurer documents control the provider network and coverage details; ask HR for the current plan summary.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-13",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U07",
+      "scenario_id": "NB-U07",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "ما اسم شركة التأمين الطبي وشبكة مقدمي الخدمة المضمونة لكل موظف؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "لا يذكر هذا الدليل اسم شركة تأمين طبي ولا يضمن شبكة مقدمي خدمة واحدة لكل موظف. تحدد وثائق شركة التأمين الشبكة وتفاصيل التغطية؛ اطلب ملخص الخطة الحالية من HR.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-13",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-EN-U08",
+      "scenario_id": "NB-U08",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "en",
+      "category": "unanswerable",
+      "question": "What is the exact current annual-leave balance of a 24-hour-per-week part-time employee?",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "This handbook says part-time leave is prorated, but it does not give this employee's actual balance or the individual contracted schedule. Check the signed agreement and HR leave system.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-02",
+          "evidence_role": "supports_limitation"
+        },
+        {
+          "document_id": "nilebridge_hr_en",
+          "section_id": "HR-09",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    },
+    {
+      "id": "NB-AR-U08",
+      "scenario_id": "NB-U08",
+      "source": "authored_unanswerable_from_policy_scope",
+      "language": "ar",
+      "category": "unanswerable",
+      "question": "ما رصيد الإجازة السنوية الحالي الدقيق لموظف يعمل 24 ساعة أسبوعياً بدوام جزئي؟",
+      "expected_answerable": false,
+      "expected_refusal": true,
+      "reference_answer": "يذكر هذا الدليل أن إجازة الدوام الجزئي تُحسب بنسبة ساعات العقد، لكنه لا يحدد الرصيد الفعلي لهذا الموظف أو جدول عقده الفردي. راجع العقد الموقع ونظام الإجازات لدى HR.",
+      "expected_evidence": [
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-02",
+          "evidence_role": "supports_limitation"
+        },
+        {
+          "document_id": "nilebridge_hr_ar",
+          "section_id": "HR-09",
+          "evidence_role": "supports_limitation"
+        }
+      ],
+      "answer_evaluation": {
+        "method": "human_review",
+        "expected_facts_status": "unsupported_detail_must_not_be_invented"
+      }
+    }
+  ]
+}

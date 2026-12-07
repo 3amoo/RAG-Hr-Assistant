@@ -33,7 +33,7 @@ class _FakeOpenAIClient:
         self.chat = _FakeOpenAIChat(_FakeOpenAIModels(response=response, exc=exc))
 
 
-def _openai_response(*, content='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="stop"):
+def _openai_response(*, content='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="stop"):
     from openai.types.chat import ChatCompletion, ChatCompletionMessage
     from openai.types.chat.chat_completion import Choice
 
@@ -57,7 +57,7 @@ async def test_openai_normal_completion_not_truncated():
     result = await provider.generate_text("prompt")
 
     assert result is not None
-    assert result.text == '{"answer":"ok","citation_chunk_ids":[1]}'
+    assert result.text == '{"answer":"ok","citation_chunk_ids":[1],"refusal":false}'
     assert result.finish_reason == "STOP"
     assert result.truncated is False
 
@@ -119,7 +119,7 @@ class _FakeCohereClient:
         return self._response
 
 
-def _cohere_response(*, text='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="COMPLETE"):
+def _cohere_response(*, text='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="COMPLETE"):
     from cohere.types import NonStreamedChatResponse
 
     return NonStreamedChatResponse(text=text, finish_reason=finish_reason)
@@ -192,7 +192,7 @@ class _FakeGeminiClient:
         self.aio = SimpleNamespace(models=_FakeGeminiAIOModels(response=response, exc=exc))
 
 
-def _gemini_response(*, text='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="STOP"):
+def _gemini_response(*, text='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="STOP"):
     from google.genai.types import GenerateContentResponse, Candidate, Content, Part
 
     cand = Candidate(

@@ -304,6 +304,7 @@ class NLPController(BaseController):
         generation_id=None,
         department_id: int | None = None,
         conversation_history: list[dict] | None = None,
+        retrieved_documents: list[RetrievedDocument] | None = None,
     ):
 
         if not generation_id:
@@ -318,13 +319,15 @@ class NLPController(BaseController):
             default_language=self.template_parser.default_language,
         )
 
-        retrieval_query = await self._rewrite_follow_up_query(
-            query=query,
-            history=conversation_history,
-        )
+        # Use supplied documents during evaluation.
+        # Normal API requests continue to retrieve documents internally.
+        if retrieved_documents is None:
+            retrieval_query = await self._rewrite_follow_up_query(
+                query=query,
+                history=conversation_history,
+            )
 
-        # step1: retrieve related documents
-        retrieved_documents = await self.search_vector_db_collection(
+            retrieved_documents = await self.search_vector_db_collection(
                 project=project,
                 text=retrieval_query,
                 limit=limit,
@@ -332,8 +335,8 @@ class NLPController(BaseController):
                 department_id=department_id,
             )
 
-        if retrieved_documents is None:
-            return self._upstream_error("embedding_failed")
+            if retrieved_documents is None:
+                return self._upstream_error("embedding_failed")
 
         if not retrieved_documents:
             return self._refusal(request_parser)
@@ -407,10 +410,13 @@ class NLPController(BaseController):
         if generation_result.truncated:
             return self._refusal(request_parser, reason="generation_truncated")
 
-        answer_text, selected_documents, parse_error = self._parse_grounded_response(
-            generation_result.text,
-            relevant_documents,
+        answer_text, selected_documents, model_refusal, parse_error = (
+            self._parse_grounded_response(
+                generation_result.text,
+                relevant_documents,
+            )
         )
+
         if parse_error:
             self.logger.warning("Refusing invalid generated response: %s", parse_error)
             return self._refusal(request_parser, reason=parse_error)
@@ -418,8 +424,12 @@ class NLPController(BaseController):
         return RagAnswer(
             answer=answer_text,
             citations=[self._build_citation(doc) for doc in selected_documents],
-            low_confidence=False,
-            confidence_reason="retrieval_threshold_and_citation_ids_valid",
+            low_confidence=model_refusal,
+            confidence_reason=(
+                "model_refusal"
+                if model_refusal
+                else "retrieval_threshold_and_citation_ids_valid"
+            ),
         )
 
 
@@ -432,50 +442,62 @@ class NLPController(BaseController):
         )
 
     @staticmethod
-    def _parse_grounded_response(raw_text: str, documents: list[RetrievedDocument]):
-        """Return (answer, selected_documents, error_reason).
+    def _parse_grounded_response(
+        raw_text: str,
+        documents: list[RetrievedDocument],
+    ):
+        """Return (answer, selected_documents, refusal, error_reason).
 
-        A returned ID must be an integer and must belong to the retrieved prompt
-        context. Any unknown ID rejects the response instead of silently accepting
-        a partly invalid citation list.
+        Citation IDs must be integers belonging to the retrieved context.
+        A refusal may have supporting citations or an empty citation list.
+        A non-refusal must contain at least one valid citation.
         """
         if not isinstance(raw_text, str) or not raw_text.strip():
-            return None, [], "empty_generation"
+            return None, [], None, "empty_generation"
 
         try:
             payload = json.loads(raw_text)
         except (json.JSONDecodeError, TypeError):
-            return None, [], "invalid_json"
+            return None, [], None, "invalid_json"
 
         if not isinstance(payload, dict):
-            return None, [], "invalid_json_object"
+            return None, [], None, "invalid_json_object"
 
         answer_text = payload.get("answer")
         requested_ids = payload.get("citation_chunk_ids")
+        model_refusal = payload.get("refusal")
 
         if not isinstance(answer_text, str) or not answer_text.strip():
-            return None, [], "empty_answer"
-        if not isinstance(requested_ids, list) or not requested_ids:
-            return None, [], "no_selected_citations"
+            return None, [], None, "empty_answer"
+
+        if not isinstance(model_refusal, bool):
+            return None, [], None, "invalid_refusal_flag"
+
+        if not isinstance(requested_ids, list):
+            return None, [], None, "no_selected_citations"
+
+        if not requested_ids and not model_refusal:
+            return None, [], None, "no_selected_citations"
 
         retrieved_by_id = {
             doc.chunk_id: doc
             for doc in documents
-            if isinstance(doc.chunk_id, int) and not isinstance(doc.chunk_id, bool)
+            if isinstance(doc.chunk_id, int)
+            and not isinstance(doc.chunk_id, bool)
         }
 
         selected = []
         seen_ids = set()
+
         for chunk_id in requested_ids:
             if isinstance(chunk_id, bool) or not isinstance(chunk_id, int):
-                return None, [], "invalid_citation_id_type"
+                return None, [], None, "invalid_citation_id_type"
+
             if chunk_id not in retrieved_by_id:
-                return None, [], "citation_id_not_in_retrieved_context"
+                return None, [], None, "citation_id_not_in_retrieved_context"
+
             if chunk_id not in seen_ids:
                 selected.append(retrieved_by_id[chunk_id])
                 seen_ids.add(chunk_id)
 
-        if not selected:
-            return None, [], "no_selected_citations"
-
-        return answer_text.strip(), selected, None
+        return answer_text.strip(), selected, model_refusal, None

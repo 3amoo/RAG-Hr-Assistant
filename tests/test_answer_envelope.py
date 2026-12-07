@@ -13,9 +13,16 @@ from fakes import (
 import json
 
 
-def _answer_json(chunk_id=7, text="Here is the answer."):
-    return json.dumps({"answer": text, "citation_chunk_ids": [chunk_id]})
-
+def _answer_json(
+    chunk_id=7,
+    text="Here is the answer.",
+    refusal=False,
+):
+    return json.dumps({
+        "answer": text,
+        "citation_chunk_ids": [chunk_id],
+        "refusal": refusal,
+    })
 
 LANGUAGES = ["en", "ar"]
 
@@ -144,7 +151,7 @@ async def test_truncated_generation_is_refused(language):
     result = await make_controller(
         [document("Relevant text.", 0.9, chunk_id=1)],
         answer=FakeGeneration(
-            answer='{"answer":"partial","citation_chunk_ids":[1]}',
+            answer='{"answer":"partial","citation_chunk_ids":[1],"refusal":false}',
             finish_reason="MAX_TOKENS",
             truncated=True,
         ).result,
@@ -161,7 +168,7 @@ async def test_truncated_generation_is_refused(language):
 async def test_unknown_citation_id_refuses_whole_response():
     result = await make_controller(
         [document("Relevant text.", 0.9, chunk_id=1)],
-        answer=json.dumps({"answer": "ok", "citation_chunk_ids": [999]}),
+        answer=json.dumps({"answer": "ok", "citation_chunk_ids": [999], "refusal": False}),
     ).answer_rag_question(FakeProject(), "Question?", generation_id="test-gen", department_id=1)
 
     assert result.low_confidence is True
@@ -183,7 +190,7 @@ async def test_valid_multiple_selected_ids_return_only_selected_citations_in_ord
     docs = _docs_three()
     controller = make_controller(
         docs,
-        answer=json.dumps({"answer": "A and C.", "citation_chunk_ids": [30, 10]}),
+        answer=json.dumps({"answer": "A and C.", "citation_chunk_ids": [30, 10], "refusal": False}),
     )
 
     result = await controller.answer_rag_question(
@@ -201,7 +208,7 @@ async def test_duplicate_citation_ids_are_deduped_without_duplicate_citations():
     docs = _docs_three()
     controller = make_controller(
         docs,
-        answer=json.dumps({"answer": "A.", "citation_chunk_ids": [10, 10, 10]}),
+        answer=json.dumps({"answer": "A.", "citation_chunk_ids": [10, 10, 10], "refusal": False}),
     )
 
     result = await controller.answer_rag_question(
@@ -217,7 +224,7 @@ async def test_subset_selection_does_not_return_all_top_k_chunks():
     docs = _docs_three()
     controller = make_controller(
         docs,
-        answer=json.dumps({"answer": "Only B.", "citation_chunk_ids": [20]}),
+        answer=json.dumps({"answer": "Only B.", "citation_chunk_ids": [20], "refusal": False}),
     )
 
     result = await controller.answer_rag_question(
@@ -235,7 +242,7 @@ async def test_unknown_id_rejects_whole_response_without_fallback_to_all_retriev
     docs = _docs_three()
     controller = make_controller(
         docs,
-        answer=json.dumps({"answer": "Mixed.", "citation_chunk_ids": [10, 999]}),
+        answer=json.dumps({"answer": "Mixed.", "citation_chunk_ids": [10, 999], "refusal": False}),
     )
 
     result = await controller.answer_rag_question(
@@ -250,14 +257,14 @@ async def test_unknown_id_rejects_whole_response_without_fallback_to_all_retriev
 @pytest.mark.parametrize(
     "payload,reason",
     [
-        ({"answer": "ok", "citation_chunk_ids": ["123"]}, "invalid_citation_id_type"),
-        ({"answer": "ok", "citation_chunk_ids": [True]}, "invalid_citation_id_type"),
-        ({"answer": "ok", "citation_chunk_ids": [123.0]}, "invalid_citation_id_type"),
-        ({"answer": "ok", "citation_chunk_ids": [1, "123"]}, "invalid_citation_id_type"),
-        ({"answer": "ok", "citation_chunk_ids": []}, "no_selected_citations"),
-        ({"answer": "ok"}, "no_selected_citations"),
-        ({"answer": "ok", "citation_chunk_ids": "1"}, "no_selected_citations"),
-        ({"answer": "ok", "citation_chunk_ids": {"id": 1}}, "no_selected_citations"),
+        ({"answer": "ok", "citation_chunk_ids": ["123"], "refusal": False}, "invalid_citation_id_type"),
+        ({"answer": "ok", "citation_chunk_ids": [True], "refusal": False}, "invalid_citation_id_type"),
+        ({"answer": "ok", "citation_chunk_ids": [123.0], "refusal": False}, "invalid_citation_id_type"),
+        ({"answer": "ok", "citation_chunk_ids": [1, "123"], "refusal": False}, "invalid_citation_id_type"),
+        ({"answer": "ok", "citation_chunk_ids": [], "refusal": False}, "no_selected_citations"),
+        ({"answer": "ok", "refusal": False}, "no_selected_citations"),
+        ({"answer": "ok", "citation_chunk_ids": "1", "refusal": False}, "no_selected_citations"),
+        ({"answer": "ok", "citation_chunk_ids": {"id": 1}, "refusal": False}, "no_selected_citations"),
     ],
 )
 @pytest.mark.asyncio
@@ -281,14 +288,14 @@ async def test_invalid_citation_ids_or_shape_refuse_whole_response(payload, reas
     "raw,reason",
     [
         ("not json", "invalid_json"),
-        ("```json\n{\"answer\":\"ok\",\"citation_chunk_ids\":[1]}\n```", "invalid_json"),
-        ('{"answer":"ok","citation_chunk_ids":[1]} trailing text', "invalid_json"),
-        ('note: {"answer":"ok","citation_chunk_ids":[1]}', "invalid_json"),
-        ('[{"answer":"ok","citation_chunk_ids":[1]}]', "invalid_json_object"),
-        ('{"citation_chunk_ids":[1]}', "empty_answer"),
-        ('{"answer":"","citation_chunk_ids":[1]}', "empty_answer"),
-        ('{"answer":"   ","citation_chunk_ids":[1]}', "empty_answer"),
-        ('{"answer":123,"citation_chunk_ids":[1]}', "empty_answer"),
+        ("```json\n{\"answer\":\"ok\",\"citation_chunk_ids\":[1],\"refusal\":false}\n```", "invalid_json"),
+        ('{"answer":"ok","citation_chunk_ids":[1],"refusal":false} trailing text', "invalid_json"),
+        ('note: {"answer":"ok","citation_chunk_ids":[1],"refusal":false}', "invalid_json"),
+        ('[{"answer":"ok","citation_chunk_ids":[1],"refusal":false}]', "invalid_json_object"),
+        ('{"citation_chunk_ids":[1],"refusal":false}', "empty_answer"),
+        ('{"answer":"","citation_chunk_ids":[1],"refusal":false}', "empty_answer"),
+        ('{"answer":"   ","citation_chunk_ids":[1],"refusal":false}', "empty_answer"),
+        ('{"answer":123,"citation_chunk_ids":[1],"refusal":false}', "empty_answer"),
         ("", "empty_generation"),
         ("   ", "empty_generation"),
         ("null", "invalid_json_object"),
@@ -358,3 +365,96 @@ async def test_generation_timeout_becomes_upstream_error_not_refusal():
     assert result.low_confidence is None
     assert result.confidence_reason is None
     assert result.citations == []
+
+
+@pytest.mark.asyncio
+async def test_model_refusal_without_citations_is_valid():
+    controller = make_controller(
+        [document("Relevant text.", 0.9, chunk_id=1)],
+        answer=json.dumps({
+            "answer": "The requested value is not specified.",
+            "citation_chunk_ids": [],
+            "refusal": True,
+        }),
+    )
+
+    result = await controller.answer_rag_question(
+        FakeProject(),
+        "What is the value?",
+        generation_id="test-gen",
+        department_id=1,
+    )
+
+    assert result.low_confidence is True
+    assert result.confidence_reason == "model_refusal"
+    assert result.answer == "The requested value is not specified."
+    assert result.citations == []
+    assert result.upstream_error is None
+
+
+@pytest.mark.asyncio
+async def test_model_refusal_can_include_supporting_citations():
+    controller = make_controller(
+        [document("No fixed rate is specified.", 0.9, chunk_id=1)],
+        answer=json.dumps({
+            "answer": "The document does not specify a fixed rate.",
+            "citation_chunk_ids": [1],
+            "refusal": True,
+        }),
+    )
+
+    result = await controller.answer_rag_question(
+        FakeProject(),
+        "What is the rate?",
+        generation_id="test-gen",
+        department_id=1,
+    )
+
+    assert result.low_confidence is True
+    assert result.confidence_reason == "model_refusal"
+    assert [citation.chunk_id for citation in result.citations] == [1]
+
+
+@pytest.mark.asyncio
+async def test_model_refusal_with_unknown_citation_is_rejected():
+    controller = make_controller(
+        [document("Relevant text.", 0.9, chunk_id=1)],
+        answer=json.dumps({
+            "answer": "The requested value is not specified.",
+            "citation_chunk_ids": [999],
+            "refusal": True,
+        }),
+    )
+
+    result = await controller.answer_rag_question(
+        FakeProject(),
+        "What is the value?",
+        generation_id="test-gen",
+        department_id=1,
+    )
+
+    assert result.low_confidence is True
+    assert result.citations == []
+    assert result.confidence_reason == "citation_id_not_in_retrieved_context"
+
+
+@pytest.mark.asyncio
+async def test_missing_refusal_flag_is_rejected():
+    controller = make_controller(
+        [document("Relevant text.", 0.9, chunk_id=1)],
+        answer=json.dumps({
+            "answer": "Here is the answer.",
+            "citation_chunk_ids": [1],
+        }),
+    )
+
+    result = await controller.answer_rag_question(
+        FakeProject(),
+        "Question?",
+        generation_id="test-gen",
+        department_id=1,
+    )
+
+    assert result.low_confidence is True
+    assert result.citations == []
+    assert result.confidence_reason == "invalid_refusal_flag"

@@ -115,6 +115,7 @@ class FakeGeneration:
                 {
                     "answer": "Based on the indexed policy, here is the answer.",
                     "citation_chunk_ids": ids[:1],
+                    "refusal": False,
                 },
                 ensure_ascii=False,
             ),

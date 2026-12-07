@@ -40,7 +40,7 @@ class SequencedGeneration:
 
 
 def _answer_json(chunk_id=1, text="Here is the answer."):
-    return json.dumps({"answer": text, "citation_chunk_ids": [chunk_id]})
+    return json.dumps({"answer": text, "citation_chunk_ids": [chunk_id], "refusal": False})
 
 
 @pytest.mark.asyncio

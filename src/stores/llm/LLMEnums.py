@@ -19,6 +19,7 @@ class LLMEnums(Enum):
     OPENAI = "OPENAI"
     COHERE = "COHERE"
     GEMINI = "GEMINI"
+    NVIDIA = "NVIDIA"
 
 class OpenAIEnums(Enum):
     SYSTEM = "system"
