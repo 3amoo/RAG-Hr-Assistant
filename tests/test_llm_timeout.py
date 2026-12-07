@@ -24,7 +24,7 @@ class SlowEmbedding(FakeEmbedding):
 
 def _short_timeout_settings():
     return SimpleNamespace(
-        MIN_RETRIEVAL_SCORE=0.25,
+        MIN_RETRIEVAL_SCORE=0.21,
         LLM_REQUEST_TIMEOUT_SECONDS=0.01,
     )
 

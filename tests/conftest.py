@@ -26,7 +26,7 @@ os.environ.update(
         "EMBEDDING_BACKEND": "COHERE",
         "PRIMARY_LANG": "en",
         "DEFAULT_LANG": "en",
-        "MIN_RETRIEVAL_SCORE": "0.25",
+        "MIN_RETRIEVAL_SCORE": "0.21",
         "API_KEY": "",
         "METRICS_PATH": "/metrics",
     }

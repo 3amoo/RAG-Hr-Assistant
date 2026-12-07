@@ -166,7 +166,7 @@ Key settings:
 - `GENERATION_BACKEND` / `EMBEDDING_BACKEND`: `OPENAI`, `COHERE`, or `GEMINI`.
   `GEMINI_API_KEY` is required when either backend is `GEMINI`.
 - `POSTGRES_*`: relational database connection.
-- `MIN_RETRIEVAL_SCORE`: lowest accepted cosine similarity (default `0.25`).
+- `MIN_RETRIEVAL_SCORE`: lowest accepted cosine similarity (default `0.21`).
 - `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND`: task queue endpoints.
 - `FLOWER_AUTH_USER` / `CELERY_FLOWER_PASSWORD`: Flower dashboard credentials.
 - `PRIMARY_LANG` / `DEFAULT_LANG`: prompt language (`en` or `ar`).

@@ -16,7 +16,7 @@ def test_security_and_retrieval_defaults(monkeypatch):
 
     assert settings.API_KEY == ""
     assert settings.METRICS_PATH == "/metrics"
-    assert settings.MIN_RETRIEVAL_SCORE == 0.25
+    assert settings.MIN_RETRIEVAL_SCORE == 0.21
     assert settings.FLOWER_AUTH_USER == "admin"
     assert settings.LLM_REQUEST_TIMEOUT_SECONDS == 30.0
     assert settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH == 40

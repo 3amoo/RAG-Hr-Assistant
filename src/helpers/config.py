@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     DEFAULT_LANG: str = "en"
 
     # Retrievals scoring.
-    MIN_RETRIEVAL_SCORE: float = 0.25
+    MIN_RETRIEVAL_SCORE: float = 0.21
 
     # Celery configuration
     CELERY_BROKER_URL: str = ""
