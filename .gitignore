@@ -88,6 +88,10 @@ celerybeat-schedule
 celerybeat-schedule.*
 *.pid
 
+# Evaluation data and results
+evals/data/
+evals/results/
+
 # Caches, coverage and test artifacts
 .pytest_cache/
 .mypy_cache/

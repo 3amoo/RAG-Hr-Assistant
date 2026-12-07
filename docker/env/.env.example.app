@@ -23,7 +23,7 @@ CHUNK_CONTEXT_HEADER=false
 GENERATION_BACKEND="NVIDIA"
 EMBEDDING_BACKEND="NVIDIA"
 
-NVIDIA_API_KEY="your-nvidia-api-key"
+NVIDIA_API_KEY=your_nvidia_api_key_here
 NVIDIA_BASE_URL="https://integrate.api.nvidia.com/v1"
 
 GENERATION_MODEL_ID="nvidia/nemotron-3.5-super-vl-120b-a12b"
@@ -34,7 +34,7 @@ OPENAI_API_KEY="sk-your-openai-key"
 OPENAI_API_URL="https://openrouter.ai/api/v1"
 COHERE_API_KEY="your-cohere-key"
 GEMINI_API_KEY="your-gemini-key"
-NVIDIA_API_KEY="your-nvidia-key"
+NVIDIA_API_KEY=your_nvidia_api_key_here
 
 
 INPUT_DAFAULT_MAX_CHARACTERS=1024
