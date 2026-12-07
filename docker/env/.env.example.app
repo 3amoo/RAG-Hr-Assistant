@@ -17,6 +17,7 @@ POSTGRES_HOST="pgvector"
 POSTGRES_PORT=5432
 POSTGRES_MAIN_DATABASE="minihr"
 
+CHUNK_CONTEXT_HEADER=false
 # ========================= LLM Config =========================
 # Choose OPENAI, COHERE, or GEMINI for either backend.
 GENERATION_BACKEND="OPENAI"
