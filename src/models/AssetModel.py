@@ -2,11 +2,12 @@
 # Import Libs
 # ======================================================
 
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.future import select
 
 from .BaseDataModel import BaseDataModel
 from .db_schemes import Asset
-
 
 # ======================================================
 # Func.
@@ -70,3 +71,44 @@ class AssetModel(BaseDataModel):
             )
             result = await session.execute(stmt)
             return result.scalar_one_or_none()
+
+    async def get_asset_by_content_sha256(
+        self,
+        asset_project_id: int,
+        content_sha256: str,
+    ):
+        async with self.db_client() as session:
+            stmt = select(Asset).where(
+                Asset.asset_project_id == asset_project_id,
+                Asset.asset_content_sha256 == content_sha256,
+            )
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none()
+
+    async def set_asset_content_sha256(
+        self,
+        asset_id: int,
+        content_sha256: str,
+    ) -> bool:
+        try:
+            async with self.db_client() as session:
+                async with session.begin():
+                    await session.execute(
+                        update(Asset)
+                        .where(
+                            Asset.asset_id == asset_id,
+                            Asset.asset_content_sha256.is_(None),
+                        )
+                        .values(asset_content_sha256=content_sha256)
+                    )
+        except IntegrityError as exc:
+            constraint_name = (
+                getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+                or getattr(exc.orig, "constraint_name", None)
+            )
+            if constraint_name == "uq_assets_project_content_sha256":
+                # Another existing asset already has this content.
+                return False
+            raise
+
+        return True

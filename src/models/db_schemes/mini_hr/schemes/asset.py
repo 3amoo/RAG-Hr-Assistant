@@ -29,6 +29,7 @@ class Asset(SQLAlchemyBase):
     asset_type = Column(String, nullable=False)
     asset_name = Column(String, nullable=False)
     asset_name_key = Column(String, nullable=True)
+    asset_content_sha256 = Column(String(length=64), nullable=True)
     asset_size = Column(Integer, nullable=False)
     asset_config = Column(JSONB, nullable=True)
 
@@ -56,10 +57,17 @@ class Asset(SQLAlchemyBase):
         Index("ix_asset_type", asset_type),
         Index("uq_assets_project_name", asset_project_id, asset_name, unique=True),
         Index(
-                "uq_assets_project_name_key",
-                asset_project_id,
-                asset_name_key,
-                unique=True,
-                postgresql_where=asset_name_key.is_not(None),
-            ),
+            "uq_assets_project_name_key",
+            asset_project_id,
+            asset_name_key,
+            unique=True,
+            postgresql_where=asset_name_key.is_not(None),
+        ),
+        Index(
+            "uq_assets_project_content_sha256",
+            asset_project_id,
+            asset_content_sha256,
+            unique=True,
+            postgresql_where=asset_content_sha256.is_not(None),
+        ),
     )
