@@ -10,7 +10,7 @@ import json
 
 
 def _answer_json(chunk_id=1, text="Here is the answer."):
-    return json.dumps({"answer": text, "citation_chunk_ids": [chunk_id]})
+    return json.dumps({"answer": text, "citation_chunk_ids": [chunk_id], "refusal": False})
 
 
 # Arabic test inputs stay escaped so source code and comments remain English.
@@ -37,7 +37,7 @@ class RecordingGeneration(FakeGeneration):
         ids = [int(m) for m in re.findall(r"SOURCE CHUNK ID: (\d+)", prompt)]
         if ids:
             return type(self.result)(
-                text=json.dumps({"answer": "Here is the answer.", "citation_chunk_ids": [ids[0]]}),
+                text=json.dumps({"answer": "Here is the answer.", "citation_chunk_ids": [ids[0]], "refusal": False}),
                 finish_reason="STOP",
                 truncated=False,
             )

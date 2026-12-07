@@ -196,7 +196,7 @@ def test_first_request_without_id_creates_conversation_and_persists_turn(monkeyp
     _install(
         monkeypatch,
         generation_result=GenerationResult(
-            text='{"answer":"Annual leave is 25 days.","citation_chunk_ids":[1]}',
+            text='{"answer":"Annual leave is 25 days.","citation_chunk_ids":[1],"refusal":false}',
             finish_reason="STOP",
             truncated=False,
         ),
@@ -223,7 +223,7 @@ def test_continuing_conversation_appends_turn_without_duplication(monkeypatch):
     _install(
         monkeypatch,
         generation_result=GenerationResult(
-            text='{"answer":"It increases after five years.","citation_chunk_ids":[1]}',
+            text='{"answer":"It increases after five years.","citation_chunk_ids":[1],"refusal":false}',
             finish_reason="STOP",
             truncated=False,
         ),
@@ -266,7 +266,7 @@ def test_unknown_conversation_id_returns_404(monkeypatch):
     _install(
         monkeypatch,
         generation_result=GenerationResult(
-            text='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="STOP", truncated=False
+            text='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="STOP", truncated=False
         ),
     )
 
@@ -288,7 +288,7 @@ def test_other_project_conversation_returns_404_without_leaking(monkeypatch):
     _install(
         monkeypatch,
         generation_result=GenerationResult(
-            text='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="STOP", truncated=False
+            text='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="STOP", truncated=False
         ),
     )
     FakeConversationModel.conversations[OTHER_PROJECT_CONVERSATION_ID] = SimpleNamespace(
@@ -314,7 +314,7 @@ def test_department_mismatch_returns_409(monkeypatch):
     _install(
         monkeypatch,
         generation_result=GenerationResult(
-            text='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="STOP", truncated=False
+            text='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="STOP", truncated=False
         ),
     )
     FakeConversationModel.conversations[CONVERSATION_ID] = SimpleNamespace(
@@ -424,7 +424,7 @@ def test_invalid_department_is_rejected_before_conversation_lookup(monkeypatch):
     _install(
         monkeypatch,
         generation_result=GenerationResult(
-            text='{"answer":"ok","citation_chunk_ids":[1]}', finish_reason="STOP", truncated=False
+            text='{"answer":"ok","citation_chunk_ids":[1],"refusal":false}', finish_reason="STOP", truncated=False
         ),
         department_model=_RejectDept,
     )

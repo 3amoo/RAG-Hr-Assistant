@@ -60,6 +60,7 @@ async def test_pre_retrieved_documents_bypass_embedding_and_search():
     answer = json.dumps({
         "answer": "Employees can carry forward five days.",
         "citation_chunk_ids": [20],
+        "refusal": False,
     })
 
     controller, vectordb, embedding = make_controller(
@@ -89,6 +90,7 @@ async def test_empty_pre_retrieved_list_does_not_trigger_new_search():
         json.dumps({
             "answer": "Unexpected answer",
             "citation_chunk_ids": [10],
+            "refusal": False,
         }),
     )
 
@@ -121,6 +123,7 @@ async def test_none_still_uses_normal_retrieval():
     answer = json.dumps({
         "answer": "Annual leave is 25 days.",
         "citation_chunk_ids": [10],
+        "refusal": False,
     })
 
     controller, vectordb, embedding = make_controller(

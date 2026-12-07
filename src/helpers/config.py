@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     COHERE_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
     NVIDIA_API_KEY: str = ""
-    OPENAI_API_KEY: str = ""
+    NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
 
 
     GENERATION_MODEL_ID: str = ""

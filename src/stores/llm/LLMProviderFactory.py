@@ -4,8 +4,12 @@
 
 
 from .LLMEnums import LLMEnums
-from .providers import OpenAIProvider, CoHereProvider, GeminiProvider
-
+from .providers import (
+    OpenAIProvider,
+    CoHereProvider,
+    GeminiProvider,
+    NvidiaProvider,
+)
 
 # ======================================================
 # Func.
@@ -51,6 +55,18 @@ class LLMProviderFactory:
                 default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE,
                 request_timeout_ms=int(
                     getattr(self.config, "LLM_REQUEST_TIMEOUT_SECONDS", 30.0) * 1000
+                ),
+            )
+
+        if provider == LLMEnums.NVIDIA.value:
+            return NvidiaProvider(
+                api_key=self.config.NVIDIA_API_KEY,
+                api_url=self.config.NVIDIA_BASE_URL,
+                default_input_max_characters=self.config.INPUT_DAFAULT_MAX_CHARACTERS,
+                default_generation_max_output_tokens=self.config.GENERATION_DAFAULT_MAX_TOKENS,
+                default_generation_temperature=self.config.GENERATION_DAFAULT_TEMPERATURE,
+                request_timeout_seconds=getattr(
+                    self.config, "LLM_REQUEST_TIMEOUT_SECONDS", 30.0
                 ),
             )
 
