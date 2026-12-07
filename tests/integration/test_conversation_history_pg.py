@@ -101,9 +101,8 @@ async def migrated_db():
         async with session.begin():
             session.add(Project(project_id=1, project_uuid=uuid.uuid4()))
             session.add(Project(project_id=2, project_uuid=uuid.uuid4()))
-            session.add(Department(department_id=1, name="HR", is_active=True))
-            session.add(Department(department_id=2, name="Finance", is_active=True))
-
+            session.add(Department(department_id=1, name="HR"))
+            session.add(Department(department_id=2, name="Finance"))
     try:
         yield session_factory, engine
     finally:
