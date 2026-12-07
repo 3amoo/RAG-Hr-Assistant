@@ -1,0 +1,115 @@
+# NileBridge Digital Services — English HR handbook corpus
+
+**Source:** `NileBridge_HR_Handbook_Bilingual.txt`
+**Version:** 1.0
+**Effective date:** 1 December 2026
+**Status:** Fictional synthetic RAG test content; not legal advice.
+**Scope:** Policy sections HR-00 through HR-26. Scenario Q&A in HR-27 is intentionally excluded to avoid indexing the gold answers.
+
+## HR-00 — Document purpose and control
+
+This is a fictional, bilingual knowledge-base corpus for testing an HR assistant. The fictional employer is NileBridge Digital Services, an Egyptian technology and business-services company with about 120 employees and a main office in New Cairo. No company, employee, policy, benefit, date, or contact detail in this corpus is real. Version 1.0 is effective 1 December 2026 and is scheduled for review on 1 June 2027. HR Operations owns the handbook; company-wide revisions require approval from the Head of People and Managing Director.
+
+## HR-01 — Company structure and ownership
+
+The company has six functions: Engineering, Product and Design, Customer Operations, Sales and Partnerships, Finance, and People Operations. The direct manager owns day-to-day work planning, routine leave approval, goal setting, and feedback. HR maintains employee records, advises on consistent people processes, and handles sensitive employee matters. Finance owns payroll calculations and payment execution. IT owns accounts, devices, and access security. Facilities owns office operations and physical safety. A manager cannot create a permanent benefit or change a policy through a verbal promise.
+
+## HR-02 — Employment types and employee records
+
+The internal employment categories are regular full-time, fixed-term, part-time, and approved intern. The signed offer and employment agreement control the employee category, role, manager, start date, pay terms, location, and role-specific conditions. A part-time schedule and contracted hours must be written. An internship is a supervised, time-limited learning placement. Employees must update legal name, address, emergency contact, or bank details through the secure HR form. Never post identity or bank documents in public channels. Access to medical, payroll, investigation, and identity records is restricted to authorized staff with a legitimate need.
+
+## HR-03 — Recruitment and selection
+
+A vacancy requires an approved headcount request, business reason, role profile, budget owner, reporting line, and selection criteria before publication. Finance confirms budget and the hiring manager approves the role profile. Selection may include application review, recruiter screen, role-related assessment, structured interviews, reference checks, and a documented decision. Candidates for the same vacancy should be assessed against the same core criteria. Interviewers must record job-related evidence. Only an authorized recruiter or hiring manager may issue an approved written offer. A referral does not guarantee an interview or offer.
+
+## HR-04 — Onboarding and first 30 days
+
+The hiring manager owns the role-specific onboarding plan; HR owns documents, policy orientation, employee record setup, and coordination; IT provisions approved equipment and accounts. Before or on day one, the employee should receive a named manager, first-week schedule, role objectives, and a support contact. During week one, the manager explains team responsibilities, priorities, communication norms, security, and how to request help. By the end of week two, manager and employee agree on three to five measurable 30-day outcomes. Check-ins should take place around day 10 and day 30. Access must follow least privilege; shared passwords are prohibited.
+
+## HR-05 — Probation and confirmation
+
+The standard internal probation review is 90 calendar days from the start date unless the signed agreement and applicable law provide a different arrangement. The manager holds an expectations meeting in the first two weeks, a documented progress discussion around day 45–60, and a final review before day 90. Review criteria include role understanding, work quality, reliability, collaboration, communication, process compliance, and progress against goals. Outcomes may be confirmation, an approved improvement plan, or ending employment under the agreement and law. An extension is not automatic; it requires written approval from HR and the authorized business leader before the original period ends, and must be legally permitted.
+
+## HR-06 — Working hours and attendance
+
+The normal workweek is Sunday–Thursday. A full-time day contains eight working hours plus a one-hour unpaid meal break. Standard office hours are 9:00 a.m.–5:00 p.m. Eligible teams may use flexible arrival from 8:00 a.m. to 10:00 a.m., while completing eight working hours and remaining available during core hours 10:00 a.m.–3:00 p.m. Shift roles follow their published roster. Employees must record attendance in the approved system. If it fails, notify the manager and HR on the same working day. A missing punch is not automatically unpaid time; the manager verifies actual hours before correction. Do not record attendance for another person.
+
+## HR-07 — Overtime, shifts and on-call
+
+Overtime requires advance written approval from both the manager and department head. The request identifies the reason, employee, dates, expected hours, and deliverable. Staying late does not itself approve overtime. Retrospective approval is limited to a documented emergency accepted by HR. Approved extra hours are compensated under applicable law and the employee agreement; this handbook defines no universal overtime rate. A lawful and agreed time-off arrangement should normally be scheduled within 30 calendar days. Shift swaps require approval from both affected managers before the change. On-call duty exists only when the employee is on an approved rota that defines coverage, escalation, response, backup, and compensation/time credit.
+
+## HR-08 — Hybrid and remote work
+
+The default pattern for eligible Cairo-office roles is onsite Tuesday–Thursday and remote Monday and Friday. This is not an entitlement for every role; the written arrangement recorded in HR controls. Remote work normally takes place inside Egypt. A different country or location requires written HR and authorized business-leader approval after legal, tax, security, and operational review. Employees must protect screens and documents, use approved devices and secure connections, and remain reachable during agreed hours. Hybrid arrangements are reviewed quarterly and may change for role, performance, customer, security, or team needs. Changes must be communicated in writing with an effective date.
+
+## HR-09 — Annual and personal leave
+
+The fictional company annual-leave benefit is 21 working days per year for full-time employees, accrued at 1.75 days monthly from the start date. Part-time balances are prorated. As a normal planning rule, annual leave may be used after the first 30 calendar days with manager approval; an exception requires HR approval. Requests of one or two days should be submitted three working days ahead; requests of three or more consecutive days should be submitted ten working days ahead. Managers should respond within two working days. Up to five unused annual days may carry into the next year and should normally be used by 31 March. Personal leave is three paid days per calendar year; unused personal days do not carry over or pay out. Better statutory entitlements prevail.
+
+## HR-10 — Sick, bereavement and family emergency leave
+
+Employees unable to work due to illness should notify the manager and HR as soon as possible, normally within two hours after scheduled start. A diagnosis need not be disclosed to the manager. The fictional company benefit is up to ten paid sick days per calendar year, separate from any greater statutory right. A medical certificate is normally requested after more than two consecutive scheduled working days, when law requires it, or when HR reasonably needs it. Bereavement benefit is three working days for spouse/partner, parent, child, or sibling; one working day for grandparent, grandchild, parent-in-law, or sibling-in-law. Sensitive documents go only through the confidential HR channel.
+
+## HR-11 — Parental leave and return to work
+
+Pregnancy, maternity, paternity, adoption, and other family leave follow applicable law and the signed agreement; this handbook cannot reduce a statutory entitlement. As an extra fictional benefit, a non-birthing parent may request five paid working days of partner leave, normally within 30 calendar days after a birth or child placement. HR confirms eligibility before approval. Employees should agree a handover plan with the manager, covering projects, decisions, customers, deadlines, and temporary owners. The employee is not expected to work during approved leave. Before return, HR and the manager confirm the return date, role expectations, access, equipment, and any agreed adjustment. Approved leave alone must not cause a performance penalty.
+
+## HR-12 — Payroll, payslips and salary changes
+
+Salary is normally transferred on the last business day of each month. The payroll cut-off is the 15th calendar day. Approved changes received by the cut-off are targeted for the current cycle; later changes normally enter the next cycle. Payslips are available in the secure payroll portal within two business days after payment. Employees should report discrepancies within ten business days and identify the pay period and disputed line. Finance owns payroll calculations and payment execution; HR owns employee status and approved people changes. A raise, bonus, commission, or allowance is valid only after the required workflow and written approval. The assistant must not promise a correction date before Finance confirms it.
+
+## HR-13 — Benefits and allowances
+
+Benefits may include medical coverage, connectivity allowance, learning support, or role-specific equipment. Eligibility must appear in the signed agreement, current benefit schedule, or written HR approval; not every benefit applies to every role. Medical plan limits, exclusions, provider network, and claim deadlines are controlled by the insurer documents, not this summary. A connectivity allowance applies only to approved roles where the amount and eligibility are documented. Personal use of a phone or home internet does not automatically create an allowance. Company equipment remains company property unless a written agreement says otherwise and must be returned on request or separation.
+
+## HR-14 — Learning and training
+
+Training requests should identify the skill gap, business outcome, provider, cost, time commitment, and application plan. External paid training must be approved before registration or payment. The manager confirms relevance, department head approves budget, HR Learning checks policy alignment, and Finance confirms payment. A course costing more than EGP 10,000 also requires Head of People approval. One certification exam attempt may be reimbursed after passing if pre-approved and the receipt/result are submitted within 30 calendar days. After company-funded training, the employee shares a short knowledge summary within 20 working days. A training budget is not cash salary; repayment is required only under a separate lawful written agreement.
+
+## HR-15 — Performance reviews and improvement plans
+
+Formal performance reviews occur twice per year, normally in January and July. Goals should be agreed within 30 calendar days after a cycle begins, joining, or changing roles. Reviews consider results, quality, reliability, collaboration, communication, customer impact where relevant, and role competencies. Evidence is required; a single incident should not determine the whole review. A PIP is used for a material, sustained performance gap, normally lasts 30–60 calendar days, and must state the gap, expected standard, measurable milestones, support, check-ins, and possible outcomes. HR reviews it before issue. A PIP is not automatically a disciplinary warning.
+
+## HR-16 — Conduct, conflicts and discipline
+
+Employees must act honestly, respectfully, and safely. Serious misconduct may include falsifying records, theft, threats, harassment, retaliation, deliberate data misuse, unauthorized disclosure, or serious safety violations. A conflict of interest exists where a personal, financial, family, or outside-work interest may affect an objective business decision. Disclose potential conflicts to the manager and HR before participating in the decision. Gifts estimated above EGP 2,000 must be declared within five working days. Cash gifts and gifts intended to influence a decision are prohibited regardless of value. Normal disciplinary steps are coaching, written warning, final written warning, and termination, but serious cases may skip steps after fair review. A formal outcome may be appealed within five working days.
+
+## HR-17 — Harassment, respectful workplace and retaliation
+
+The company prohibits harassment, discrimination, bullying, intimidation, and retaliation in work-related settings, including online meetings and messaging. A single serious incident may be reported; an employee need not prove a repeated pattern before asking for help. Reports may go to the manager, any HR Business Partner, or the confidential People Operations mailbox. If the manager is involved, contact HR directly. HR aims to acknowledge a report within two business days and complete an initial assessment within ten business days; a full investigation may take longer. Absolute confidentiality cannot be promised, but information is shared only with people who need it. Retaliation is prohibited.
+
+## HR-18 — Grievances and HR service levels
+
+Standard HR tickets should be acknowledged within two business days and receive an answer or status update within five business days. Complex cases may take longer and HR should explain what is pending. A formal grievance should describe the incident, dates, people involved, prior steps, and requested outcome. HR targets an initial assessment within ten business days and a standard review within 20 business days. A grievance about the Head of People goes to the Managing Director or independent reviewer. An employee may request review within five business days based on new evidence, significant process error, or failure to address the main concern. Good-faith grievances must not result in retaliation.
+
+## HR-19 — Health, safety and incidents
+
+Follow posted safety rules, evacuation instructions, equipment procedures, and visitor requirements. Keep emergency exits clear. Report every injury, near miss, unsafe condition, property damage, or security concern to the manager and Facilities promptly, even if there is no apparent injury. In an immediate emergency, contact local emergency services first; do not delay care to complete an internal form. Facilities leads the operational incident review; HR supports employee communication and absence administration. Do not publish photographs or details of another person’s injury. Good-faith safety reporting must not trigger retaliation.
+
+## HR-20 — Workplace adjustments and accessibility
+
+An employee may request an adjustment related to disability, health, pregnancy, caregiving, religious practice, or another relevant need. Requests may concern hours, location, equipment, communication, task setup, leave planning, or facilities access. Contact an HR Business Partner and explain the work-related barrier; detailed diagnosis need not be shared with the manager. HR may request limited supporting information and stores medical details separately with restricted access. HR aims to acknowledge within two business days and provide an initial plan or update within ten business days. If the requested adjustment is not possible, HR should explain why and discuss alternatives.
+
+## HR-21 — Promotion and internal mobility
+
+Internal vacancies should normally be published for at least five working days. Employees may apply with their manager’s knowledge; manager permission is not required to express interest to Talent Acquisition. Six months in the current role is the normal guideline, not an absolute rule; department heads may approve an exception with HR review. Promotion requires an approved vacancy or role redesign, documented selection, budget approval, and written change letter. A good performance rating or time in role alone does not guarantee promotion. Transfers require an agreed handover and a written effective date before the employee assumes materially different duties or pay.
+
+## HR-22 — Resignation, termination and offboarding
+
+An employee intending to resign submits written notice to the manager and HR. The applicable notice period is determined by the signed agreement and mandatory law; this handbook creates no universal notice period. The manager prepares a handover of work, deadlines, customer contacts, documents, decisions, and system ownership. Company property must be returned by the agreed last working day. IT removes or adjusts access promptly and reassigns system ownership; departing employees must not transfer passwords. Finance reconciles final payroll and expenses. Final payment timing and leave treatment follow law and agreement; the assistant must not promise a settlement date or calculate statutory amounts without validated current information.
+
+## HR-23 — Confidentiality, privacy and data incidents
+
+Employee and candidate data is collected for defined purposes, kept accurate, accessed only by authorized people, and retained under the approved schedule. Do not download, copy, photograph, or forward another employee’s HR file without authorization. Medical certificates, IDs, bank records, salary information, and investigation notes must not be placed in public channels. Report a lost device, wrong-recipient document, compromised account, or exposed employee data immediately to IT Security and HR. Do not delete messages or conceal the incident. Employees may request correction of their own inaccurate data. Confidentiality obligations continue after employment ends.
+
+## HR-24 — Travel and expense reimbursement
+
+Business travel must be approved before booking. The employee submits destination, purpose, dates, cost estimate, project/customer, and transport/accommodation needs. International travel also requires Managing Director approval. Expense claims must be submitted within ten calendar days after the expense or trip end, whichever is later, and include date, supplier, purpose, currency, amount, and receipt. Missing receipts require written explanation and Finance approval. Managers review complete claims within five business days. A travel advance is requested at least seven business days before departure and reconciled within ten calendar days after return. Employees cannot approve their own expenses.
+
+## HR-25 — HR service ownership and escalation
+
+Routine leave and schedule matters go first to the direct manager. Employee records, leave balances, policy interpretation, and employment letters go to the HR service portal. Payroll calculations and transfers go to a payroll ticket, coordinated by HR and Finance. Harassment, retaliation, discrimination, or a matter involving the manager goes directly to an HR Business Partner or confidential People Operations mailbox. A concern about the Head of People goes to the Managing Director or independent reviewer. Lost devices, account compromise, and access issues go to IT Service Desk/IT Security; office hazards go to Facilities. Use the current company directory for real contact details; this synthetic corpus contains none.
+
+## HR-26 — Definitions and glossary
+
+Business day means a scheduled company working day, normally Sunday–Thursday, excluding announced company holidays. Calendar day includes weekends and holidays. Working day means a day the employee is scheduled to work. Core hours are 10:00 a.m.–3:00 p.m. for eligible flex schedules. Payroll cut-off is the 15th calendar day. Last business day is the final scheduled working day of the month. Company benefit means an additional fictional benefit in this handbook. Statutory entitlement means a right under applicable law. PIP means performance improvement plan. Near miss means an incident that could have caused injury or damage but did not. If a term is undefined, the assistant should say so and ask HR rather than inventing a meaning.
