@@ -1,3 +1,6 @@
+
+
+
 #!/usr/bin/env python3
 """Prepare an empty database for the real-pipeline evaluation (CI use).
 
@@ -48,15 +51,39 @@ def _create_department(name: str) -> int:
 
 
 def _wait_for_health(client: httpx.Client, timeout: int) -> None:
+    """Wait for the API, retaining the last HTTP/connection failure.
+
+    Prefer an explicit /health endpoint when the application provides one.
+    FastAPI does not create /health automatically, so fall back to its default
+    /openapi.json endpoint only when /health returns 404.
+    """
     deadline = time.monotonic() + timeout
+    last_problem = "no response received"
+
     while time.monotonic() < deadline:
         try:
-            if client.get("/health").status_code == 200:
+            response = client.get("/health")
+            if response.status_code == 200:
                 return
-        except httpx.HTTPError:
-            pass
+            if response.status_code == 404:
+                # /health is not registered. Use FastAPI's default schema route
+                # as a process-readiness check instead of waiting on a missing route.
+                response = client.get("/openapi.json")
+                if response.status_code == 200:
+                    return
+            body = " ".join(response.text.split())[:300]
+            last_problem = (
+                f"GET {response.request.url.path} returned HTTP "
+                f"{response.status_code}; body={body!r}"
+            )
+        except httpx.HTTPError as exc:
+            last_problem = f"{type(exc).__name__}: {exc}"
+
         time.sleep(2)
-    raise RuntimeError("API did not become healthy in time")
+
+    raise RuntimeError(
+        f"API did not become healthy within {timeout}s. Last probe: {last_problem}"
+    )
 
 
 def main() -> int:
@@ -68,51 +95,6 @@ def main() -> int:
 
     headers = {"X-API-Key": os.environ.get("API_KEY", "")}
     dataset = json.loads(DATASET.read_text(encoding="utf-8"))
-    department_id = _create_department("CI Eval")
 
     with httpx.Client(base_url=args.base_url, headers=headers, timeout=60) as client:
-        _wait_for_health(client, timeout=120)
 
-        for document in dataset["corpus_documents"]:
-            path = ROOT / document["path"]
-            with path.open("rb") as handle:
-                response = client.post(
-                    f"/api/v1/data/upload/{args.project_id}",
-                    files={"file": (path.name, handle, "text/plain")},
-                    data={
-                        "department_id": str(department_id),
-                        "language": document["language"],
-                        "effective_date": document["effective_date"],
-                    },
-                )
-            if response.status_code != 200:
-                raise RuntimeError(f"Upload failed for {path.name}: {response.text}")
-
-        response = client.post(
-            f"/api/v1/data/process-and-push/{args.project_id}",
-            json={"do_reset": 0},
-        )
-        if response.status_code != 200:
-            raise RuntimeError(f"process-and-push failed: {response.text}")
-
-        # The info endpoint returns 400 until an active generation exists.
-        deadline = time.monotonic() + args.index_timeout
-        while time.monotonic() < deadline:
-            info = client.get(f"/api/v1/nlp/index/info/{args.project_id}")
-            if info.status_code == 200:
-                break
-            time.sleep(5)
-        else:
-            raise RuntimeError("Indexing did not finish before the timeout")
-
-    print(f"PROJECT_ID={args.project_id}")
-    print(f"DEPARTMENT_ID={department_id}")
-    return 0
-
-
-if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except Exception as exc:  # noqa: BLE001
-        print(f"Bootstrap failed: {exc}", file=sys.stderr)
-        raise SystemExit(1)
