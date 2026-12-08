@@ -13,6 +13,7 @@ from models.RagModels import Citation, RagAnswer
 from stores.llm.LLMEnums import DocumentTypeEnum
 from stores.llm.templates.template_parser import TemplateParser
 from utils.chunk_header import build_chunk_embedding_text
+from utils.arabic import normalize_arabic_for_search
 from utils.search_text import tokenize
 
 # ======================================================
@@ -91,8 +92,8 @@ class NLPController(BaseController):
         texts = [chunk.chunk_text for chunk in chunks]
         metadata = [chunk.chunk_metadata for chunk in chunks]
 
-        # Add contextual headers only to the embedding input.
-        embedding_texts = texts
+        # Headers and Arabic folding change the embedding input only.
+        embedding_texts = list(texts)
 
         if self.app_settings.CHUNK_CONTEXT_HEADER:
             embedding_texts = [
@@ -101,6 +102,11 @@ class NLPController(BaseController):
                     metadata=chunk.chunk_metadata,
                 )
                 for chunk in chunks
+            ]
+
+        if getattr(self.app_settings, "ARABIC_NORMALIZE_EMBEDDINGS", False):
+            embedding_texts = [
+                normalize_arabic_for_search(value) for value in embedding_texts
             ]
 
         vectors = await self._call_with_timeout(
@@ -153,10 +159,15 @@ class NLPController(BaseController):
         query_vector = None
         collection_name = self.create_collection_name(project_id=project.project_id)
 
-        # step2: get text embedding vector
+        # step2: get text embedding vector (Arabic folding only for embedding input)
+        embedding_text = (
+            normalize_arabic_for_search(text)
+            if getattr(self.app_settings, "ARABIC_NORMALIZE_EMBEDDINGS", False)
+            else text
+        )
         vectors = await self._call_with_timeout(
             self.embedding_client.embed_text(
-                text=text,
+                text=embedding_text,
                 document_type=DocumentTypeEnum.QUERY.value,
             )
         )

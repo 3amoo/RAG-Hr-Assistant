@@ -197,6 +197,10 @@ Key settings:
   RRF constant (defaults `30` and `60`).
 - `RERANK_ENABLED` / `RERANK_CANDIDATE_LIMIT`: optional local lexical reranking
   of retrieved candidates (default disabled, candidate depth `20`).
+- `CHUNK_CONTEXT_HEADER`: prepend chunk metadata to embedding input only
+  (default `false`; reindex after changing).
+- `ARABIC_NORMALIZE_EMBEDDINGS`: fold Arabic diacritics and letter variants in
+  embedding input only (default `false`; reindex after changing).
 - `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND`: task queue endpoints.
 - `FLOWER_AUTH_USER` / `CELERY_FLOWER_PASSWORD`: Flower dashboard credentials.
 - `PRIMARY_LANG` / `DEFAULT_LANG`: prompt language (`en` or `ar`).

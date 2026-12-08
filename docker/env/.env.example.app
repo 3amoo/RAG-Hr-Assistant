@@ -18,6 +18,8 @@ POSTGRES_PORT=5432
 POSTGRES_MAIN_DATABASE="minihr"
 
 CHUNK_CONTEXT_HEADER=false
+# Fold Arabic letter variants into the embedding input only (reindex after changing).
+ARABIC_NORMALIZE_EMBEDDINGS=false
 # ========================= LLM Config =========================
 # Choose OPENAI, COHERE, or GEMINI for either backend.
 GENERATION_BACKEND="NVIDIA"
