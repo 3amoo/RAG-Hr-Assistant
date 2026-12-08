@@ -42,7 +42,7 @@ and 39. The question/answer files remain traceable to the original Case number.
 
 ## Add to the application
 
-Copy the files into the repository while preserving these paths:
+The files are checked in at these paths:
 
 ```text
 evals/

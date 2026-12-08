@@ -1,35 +1,61 @@
 # RAG-Hr-Assistant
 
 Retrieval-Augmented Generation (RAG) service for HR policy documents. Upload
-PDF or TXT policies, index them into PostgreSQL (pgvector), and ask
-questions that are answered from the indexed content using OpenAI or Cohere.
+PDF or UTF-8 TXT policies, assign each to a department or the shared General
+scope, index them into PostgreSQL (pgvector), and ask questions that are
+answered from the indexed content through OpenAI, Cohere, Google Gemini, or
+NVIDIA's OpenAI-compatible endpoint.
 
-> **Status:** the v1 policy copilot is implemented: ingestion, chunking,
-> indexing, semantic search, cited answers with low-confidence refusal, API-key
-> auth, a local UI, offline tests, and a golden evaluation suite. There is no
-> hosted demo. All values in example env files are placeholders, not secrets.
+> **Status:** the v1 policy copilot is implemented: ingestion with duplicate
+> checks, department/General scoping, chunking, staged index generations,
+> semantic/hybrid search with metadata filters and optional local reranking,
+> cited answers with low-confidence refusal, conversation history, shared
+> API-key auth, request IDs, structured answer audit lines, a local UI, offline
+> tests, and offline plus live evaluation suites. There is no hosted demo. All
+> values in example env files are placeholders, not secrets.
 
 ## Features
 
-- Per-project document upload (PDF/TXT) with type and size validation.
-- Overlap-aware chunking that preserves `source` and `page` metadata.
-- Embeddings and generation through OpenAI, Cohere, or Google Gemini, selected
-  by a provider factory.
-- Vector storage in PostgreSQL + pgvector. Collections are
-  named `vectors_<embedding_size>_<project_id>` for both backends.
+- Per-project upload of PDF or UTF-8 TXT files with content-type, size,
+  magic-byte/UTF-8, normalized-filename and SHA-256 content-hash checks.
+- Department or General document scope. Uploads must choose one; missing or
+  soft-deleted departments are rejected. General documents are visible to every
+  department.
+- Overlap-aware chunking that preserves `source` and `page` metadata, supports
+  optional `doc_type`, `effective_date` and `language` metadata, and skips
+  duplicate chunks by content hash per asset.
+- Embeddings and generation through OpenAI, Cohere, Google Gemini, or NVIDIA,
+  selected by a provider factory.
+- Vector storage in PostgreSQL + pgvector. Each project has a table named
+  `vectors_<embedding_size>_<project_id>`; rows are scoped to the project's
+  active index generation, with an HNSW index created after the configured row
+  threshold.
 - Semantic search with optional hybrid keyword fusion, metadata filters and
-  local reranking, plus RAG answers with English and Arabic prompt templates.
+  local reranking.
 - **Cited answers:** every grounded answer returns citations with chunk ID,
-  document, page, section, score and a quoted snippet.
-- **Refusal:** retrievals below `MIN_RETRIEVAL_SCORE` are refused instead of
-  producing a possibly wrong answer.
-- Shared API-key authentication on the data and NLP endpoints.
-- A plain HTML/JS local UI for asking questions and inspecting citations.
+  document, page, section, effective date, language, score and a quoted
+  snippet. Citation IDs must refer to retrieved context.
+- **Refusal:** retrievals below `MIN_RETRIEVAL_SCORE`, or generation results
+  that fail citation validation, are refused instead of producing a possibly
+  wrong answer.
+- **Answer status:** responses distinguish `answered`, `limited`, and `refused`
+  outcomes; `low_confidence` remains the refusal flag.
+- **Conversations:** completed turns are stored per project and department, and
+  recent history is reused for follow-up questions. Follow-ups with references
+  such as "it" or "they" are rewritten into standalone search questions.
+- Shared API-key authentication on the data and NLP endpoints, plus request IDs
+  and one structured audit line per answer request. Audit lines never include
+  question, answer, or prompt text.
+- A plain HTML/JS local UI for asking questions, searching, inspecting the
+  index, uploading, processing, and pushing indexes.
 - Background processing with Celery (file processing, indexing, maintenance,
-  workflow) over Redis or RabbitMQ, with idempotent task records.
-- Prometheus metrics and an optional Flower dashboard.
-- 15 offline golden questions with hit@5, citation-validity and refusal-accuracy
-  metrics; no LLM judge, latency or cost gate.
+  workflow) over Redis or RabbitMQ, with idempotent task records, staged index
+  generations and conflict detection for concurrent runs.
+- Prometheus metrics, an optional Flower dashboard, and a Compose stack with
+  Nginx, pgvector, RabbitMQ, Redis and Grafana.
+- A 15-question offline golden evaluation with hit@5, citation-validity and
+  refusal-accuracy metrics, plus a 98-case synthetic live-pipeline evaluation
+  runner.
 
 ## API overview
 
@@ -37,8 +63,9 @@ All functional routes are under `/api/v1`. `GET /` redirects to the local UI.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/v1/` | App name and version (unauthenticated health check) |
+| `GET` | `/api/v1/` | App name and version (unauthenticated) |
 | `GET` | `/health` | Liveness probe returning `{"status": "ok"}` (unauthenticated) |
+| `GET` | `/api/v1/data/departments` | List active departments |
 | `POST` | `/api/v1/data/upload/{project_id}` | Upload a document |
 | `POST` | `/api/v1/data/process/{project_id}` | Chunk uploaded documents (Celery task) |
 | `POST` | `/api/v1/data/process-and-push/{project_id}` | Chunk and index in one workflow |
@@ -47,8 +74,44 @@ All functional routes are under `/api/v1`. `GET /` redirects to the local UI.
 | `POST` | `/api/v1/nlp/index/search/{project_id}` | Semantic search |
 | `POST` | `/api/v1/nlp/index/answer/{project_id}` | Cited RAG answer |
 
-Except for the health checks, endpoints require the `X-API-Key` header when
-`API_KEY` is configured. Interactive docs: <http://localhost:8000/docs>.
+Except for `/`, `/health` and `/api/v1/`, endpoints require the `X-API-Key`
+header when `API_KEY` is configured. The `/ui/` page itself is public, but its
+API calls still need the key. Interactive docs:
+<http://localhost:8000/docs>.
+
+### Uploads and departments
+
+Uploads are multipart form data. Each file must include either `department_id`
+or `is_general=true`; `doc_type`, `effective_date`, and `language` (`auto`,
+`ar`, or `en`) are optional metadata. Files are limited by `FILE_ALLOWED_TYPES`
+and `FILE_MAX_SIZE`.
+
+There is currently no department CRUD API. Create departments directly in the
+database, then list them with `GET /api/v1/data/departments`:
+
+```sql
+INSERT INTO departments (department_uuid, name)
+VALUES (gen_random_uuid(), 'People Operations');
+```
+
+Search and answer requests require a `department_id`, so at least one active
+department must exist even when all documents are General.
+
+### Search and answer requests
+
+Search and answer requests accept `text`, `limit` (1-50), and `department_id`,
+plus optional `language` (`ar` or `en`), `doc_type`, and `as_of` (ISO date)
+fields. The filters are applied inside the database query before the result
+limit, together with the project, active generation and department/General
+filters. `as_of` keeps undated chunks and excludes documents whose
+`effective_date` is later than the requested date; it does not yet pick the
+latest policy version.
+
+The answer endpoint also accepts an optional `conversation_id` (UUID). Without
+one, a new conversation is created when the first completed turn is saved. With
+an existing conversation, its recent history is used for follow-ups; a
+conversation cannot change department. Only completed answers and refusals are
+saved, not upstream failures.
 
 The answer endpoint returns:
 
@@ -63,24 +126,27 @@ The answer endpoint returns:
       "doc_type": "POLICY",
       "page": 2,
       "section": null,
+      "effective_date": "2026-02-01",
+      "language": "en",
       "score": 0.81,
       "quote": "Full-time employees are entitled to 25 days of paid annual leave..."
     }
   ],
-  "low_confidence": false
+  "low_confidence": false,
+  "confidence_reason": "retrieval_threshold_and_citation_ids_valid",
+  "answer_status": "answered",
+  "upstream_error": null,
+  "conversation_id": "00000000-0000-0000-0000-000000000000"
 }
 ```
 
 A refused question returns `signal: "rag_answer_refused"`, a short refusal
-answer, `citations: []` and `low_confidence: true`. There is no hosted demo and
-no public demo endpoint.
+answer, empty or supporting citations, `low_confidence: true`, and
+`answer_status` `refused` or `limited`. An upstream provider failure returns
+HTTP 502 with `upstream_error` set and no saved conversation turn. There is no
+hosted demo and no public demo endpoint.
 
-Search and answer requests accept optional `language` (`ar` or `en`),
-`doc_type`, and `as_of` (ISO date) fields. They are applied inside the database
-query before the result limit, together with the project, active generation and
-department/General filters. `as_of` keeps undated chunks and excludes documents
-whose `effective_date` is later than the requested date; it does not yet pick
-the latest policy version.
+### Retrieval options
 
 When `HYBRID_SEARCH_ENABLED=true`, the provider merges vector and PostgreSQL
 full-text ranks with reciprocal rank fusion. The API `score` remains the vector
@@ -97,6 +163,11 @@ lexical reranker. It makes no external provider calls and preserves the original
 chunk IDs, metadata and first-stage vector scores. It is not a semantic
 cross-encoder.
 
+Requests and responses carry an `X-Request-ID` (supplied or generated), and each
+answer request emits one structured `rag_answer` audit line with the request ID,
+project/department/conversation/generation IDs, citation chunk IDs, confidence
+state, upstream error, and latency.
+
 ## Quick start with Docker
 
 The Compose stack runs FastAPI, Celery worker/beat, Flower, PostgreSQL with
@@ -112,7 +183,9 @@ cp env/.env.example.redis env/.env.redis
 cp env/.env.example.grafana env/.env.grafana
 cp env/.env.example.postgres-exporter env/.env.postgres-exporter
 
-# Edit env/.env.app: replace every CHANGE_ME and add your OpenAI/Cohere keys.
+# Edit env/.env.app: replace every CHANGE_ME and add the key for the selected
+# provider. The examples default to NVIDIA, but OpenAI, Cohere and Gemini are
+# also supported.
 docker compose up --build
 ```
 
@@ -129,13 +202,14 @@ Useful URLs:
 | Prometheus | <http://localhost:9090> |
 
 Migrations run automatically from `docker/minihr/entrypoint.sh` before the API
-starts.
+starts. Create a department (or upload General documents) before asking
+questions.
 
 ## Local development
 
-Dependencies are pinned to versions that provide wheels for Python 3.10–3.14.
-On Void Linux with Python 3.14, install them with binary wheels only (the system
-Python is externally managed, so a venv is required):
+Dependencies are pinned to versions installed from binary wheels on Python
+3.14, the version used by the Docker image and CI. On Void Linux the system
+Python is externally managed, so a venv is required:
 
 ```bash
 cd src
@@ -186,10 +260,19 @@ Key settings:
 - `API_KEY`: shared key required on data/NLP routes. Empty disables auth for
   trusted local development only.
 - `METRICS_PATH`: Prometheus endpoint path (default `/metrics`).
-- `GENERATION_BACKEND` / `EMBEDDING_BACKEND`: `OPENAI`, `COHERE`, or `GEMINI`.
-  `GEMINI_API_KEY` is required when either backend is `GEMINI`.
+- `FILE_ALLOWED_TYPES` / `FILE_MAX_SIZE`: accepted MIME types and size limit in
+  MB.
+- `GENERATION_BACKEND` / `EMBEDDING_BACKEND`: `OPENAI`, `COHERE`, `GEMINI`, or
+  `NVIDIA`. The matching API key (`OPENAI_API_KEY`, `COHERE_API_KEY`,
+  `GEMINI_API_KEY`, or `NVIDIA_API_KEY`) is required.
+- `NVIDIA_BASE_URL`: NVIDIA OpenAI-compatible API base URL.
+- `GENERATION_MODEL_ID` / `EMBEDDING_MODEL_ID` / `EMBEDDING_MODEL_SIZE`:
+  provider model selection and vector size. Changing the embedding size changes
+  the project collection name and requires reindexing.
+- `LLM_REQUEST_TIMEOUT_SECONDS`: per-request timeout for generation and
+  embedding calls (default `30`).
 - `POSTGRES_*`: relational database connection.
-- `MIN_RETRIEVAL_SCORE`: lowest accepted cosine similarity (default `0.21`,
+- `MIN_RETRIEVAL_SCORE`: lowest accepted retrieval score (default `0.21`,
   calibrated for the configured embedding model).
 - `HYBRID_SEARCH_ENABLED`: merge vector and PostgreSQL full-text ranks with
   reciprocal rank fusion (default `false`).
@@ -213,19 +296,20 @@ src/
   celery_app.py           Celery app, queues, routes, beat schedule
   routes/                 HTTP endpoints
   routes/schemes/         Request schemas
-  controllers/            Upload, chunking, RAG orchestration
+  controllers/            Upload, chunking, retrieval and RAG orchestration
   models/                 SQLAlchemy models, DAOs, answer/citation models
-  stores/llm/             OpenAI/Cohere/Gemini providers and prompt templates
-  stores/vectordb/        Pgvector providers
-  tasks/                  Celery tasks
-  utils/                  Metrics and idempotency helpers
+  models/db_schemes/      Schemas and Alembic migrations
+  stores/llm/             OpenAI, Cohere, Gemini, NVIDIA providers and prompts
+  stores/vectordb/        PostgreSQL/pgvector provider
+  tasks/                  Celery tasks and process/index workflow
+  utils/                  Metrics, idempotency, hashing, text and Arabic helpers
   ui/                     Plain HTML/CSS/JS local UI
 docker/                   Dockerfile, Compose stack, service env examples
-docs/void-linux.md        Native Void Linux setup
+docs/                     Native Void Linux setup and retrieval measurements
 scripts/                  Synthetic sample-data generator
-evals/                    Golden questions and offline evaluation runner
-tests/                    Offline pytest suite
-.github/workflows/ci.yml  Compile + test workflow
+evals/                    Offline/live evaluation runners and golden datasets
+tests/                    Offline pytest suite and PostgreSQL integration tests
+.github/workflows/ci.yml  Compile, test and evaluation workflow
 ```
 
 ## Development checks
@@ -238,15 +322,23 @@ python -m pytest -q
 python evals/run_eval.py
 ```
 
-The test and evaluation suites are fully offline: they use fake LLM and
-embedding clients and need no database or API keys. CI runs the same compile
-and test steps on Python 3.14.
+The test and offline evaluation suites use fake LLM and embedding clients and
+need no database or API keys. CI runs compile, offline pytest and offline
+evaluation on pushes and pull requests to `main`. A separate live job exercises
+the 98-case synthetic NileBridge corpus with a 10-case smoke subset; it runs on
+`main` pushes and same-repository pull requests when the `NVIDIA_API_KEY`
+repository secret is available.
+
+`evals/run_real_eval.py` is the manual live runner and requires
+`--confirm-live-calls`; see
+[evals/README_real_eval.md](evals/README_real_eval.md) for the corpus and its
+limitations.
 
 ## Dependencies
 
-- Python 3.10–3.14 are supported by a single `src/requirements.txt`.
-- Every version is pinned. Wheel availability is verified with
-  `pip install --dry-run --only-binary=:all: -r src/requirements.txt`.
+- Python 3.14 is the tested runtime in the Docker image and CI.
+- Every dependency is pinned in `src/requirements.txt`. Install with
+  `--only-binary=:all:` to avoid source builds.
 - Document loading and splitting are implemented directly with PyMuPDF and the
   standard library; LangChain is not used.
 - `psycopg2-binary` is used because the Docker image does not install
@@ -255,10 +347,17 @@ and test steps on Python 3.14.
 
 ## Roadmap
 
-- Metadata filters (document type, department, language, effective date).
-- Role-based access control, audit logging and PII redaction.
+- Department-management API and role-based access control.
+- Durable audit storage and PII redaction (the current audit is a structured log
+  line).
+- Latest-effective-policy selection for `as_of`; the current filter only
+  excludes documents dated after the requested date.
+- Human answer-correctness and semantic citation-support review on a
+  non-synthetic corpus.
+- Language-specific full-text search and a semantic cross-encoder reranker;
+  current keyword search uses PostgreSQL's `simple` configuration and the
+  reranker is lexical.
 - Recruiting and onboarding products (out of v1 scope).
-- Structured logging, request IDs and further API hardening.
 - No hosted demo or public demo endpoint is planned.
 
 ## Security
@@ -266,6 +365,7 @@ and test steps on Python 3.14.
 - Never commit `.env` files, API keys, uploaded documents or database dumps.
 - All committed values are placeholders; replace every `CHANGE_ME` before any
   deployment and set a non-empty `API_KEY`.
+- Audit log lines intentionally omit question, answer, prompt and document text.
 - If a real key or password was ever committed, rotate it and purge the git
   history; a force-push alone does not guarantee removal from GitHub.
 - Keep the API behind Nginx and do not expose it publicly without authentication.

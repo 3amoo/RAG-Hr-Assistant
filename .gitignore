@@ -89,7 +89,12 @@ celerybeat-schedule.*
 *.pid
 
 # Evaluation data and results
+# Keep the checked-in NileBridge corpus; ignore any other local data files.
 evals/data/
+!evals/data/
+evals/data/*
+!evals/data/nilebridge_hr_handbook_ar.txt
+!evals/data/nilebridge_hr_handbook_en.txt
 evals/results/
 
 # Caches, coverage and test artifacts
@@ -126,5 +131,4 @@ credentials.json
 service-account*.json
 
 RAG_HR_ASSISTANT_INDEPENDENT_FINAL_REPORT.md
-.gitignore
 RAG_HR_ASSISTANT_FINAL_IMPLEMENTATION_GUIDE.md

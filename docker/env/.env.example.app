@@ -21,7 +21,8 @@ CHUNK_CONTEXT_HEADER=false
 # Fold Arabic letter variants into the embedding input only (reindex after changing).
 ARABIC_NORMALIZE_EMBEDDINGS=false
 # ========================= LLM Config =========================
-# Choose OPENAI, COHERE, or GEMINI for either backend.
+# Choose OPENAI, COHERE, GEMINI, or NVIDIA for either backend.
+# NVIDIA is the default; add the key for whichever backend you select.
 GENERATION_BACKEND="NVIDIA"
 EMBEDDING_BACKEND="NVIDIA"
 
@@ -36,7 +37,6 @@ OPENAI_API_KEY="sk-your-openai-key"
 OPENAI_API_URL="https://openrouter.ai/api/v1"
 COHERE_API_KEY="your-cohere-key"
 GEMINI_API_KEY="your-gemini-key"
-NVIDIA_API_KEY=your_nvidia_api_key_here
 
 
 INPUT_DAFAULT_MAX_CHARACTERS=1024

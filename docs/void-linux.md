@@ -13,10 +13,20 @@ on the host.
 | PostgreSQL | `postgresql18` / `postgresql18-client` | Used for projects, assets, chunks, task records |
 | Redis | `redis` | Used as Celery result backend, and can also be the broker |
 | RabbitMQ | not packaged | Use Redis as the Celery broker, or run RabbitMQ in Docker |
-| pgvector | not packaged | Use PostgreSQL in Docker |
+| pgvector | not packaged | Build from source, or run PostgreSQL in Docker |
 
+## pgvector
 
-extension. That is the recommended native setup.
+Void does not package the `pgvector` extension. Either build it from
+<https://github.com/pgvector/pgvector> against the PostgreSQL server headers, or
+run PostgreSQL in Docker. The Docker database is the recommended option here
+because it includes pgvector, and the full Compose stack applies the same
+migrations.
+
+The rest of this guide uses the native PostgreSQL service. If you run only the
+database in Docker instead, skip step 2 and point `POSTGRES_HOST` at
+`localhost` with `POSTGRES_PORT=5400` (the port published by
+`docker/docker-compose.yml`).
 
 ## 1. Install system packages
 
@@ -71,11 +81,6 @@ SQL
 
 Then set `POSTGRES_USERNAME` and `POSTGRES_PASSWORD` in `src/.env` to match.
 
-
-> build the extension from <https://github.com/pgvector/pgvector> against the
-> PostgreSQL server headers. Void does not ship a `pgvector` package. Building
-> it is outside the scope of this guide; or the Docker stack instead.
-
 ## 3. Start Redis
 
 ```bash
@@ -122,6 +127,7 @@ cp .env.example .env
 Edit `src/.env`. For a native Void setup, the important values are:
 
 ```dotenv
+API_KEY="CHANGE_ME"
 POSTGRES_USERNAME="postgres"
 POSTGRES_PASSWORD="CHANGE_ME"
 POSTGRES_HOST="localhost"
@@ -133,7 +139,10 @@ CELERY_BROKER_URL="redis://:CHANGE_ME@localhost:6379/0"
 CELERY_RESULT_BACKEND="redis://:CHANGE_ME@localhost:6379/0"
 ```
 
-Add your `OPENAI_API_KEY`, `COHERE_API_KEY`, and/or `GEMINI_API_KEY` as needed.
+The example file defaults both model backends to NVIDIA. Set
+`GENERATION_BACKEND` and `EMBEDDING_BACKEND` to `OPENAI`, `COHERE`, `GEMINI`, or
+`NVIDIA`, then add the matching `OPENAI_API_KEY`, `COHERE_API_KEY`,
+`GEMINI_API_KEY`, or `NVIDIA_API_KEY`.
 
 
 ## 6. Run migrations
@@ -152,6 +161,17 @@ alembic -c models/db_schemes/mini_hr/alembic.ini upgrade head
 
 The Alembic environment builds the database URL from the same `POSTGRES_*`
 settings as the application, so there is only one place to configure it.
+
+Search and answer requests require an active department. There is no department
+CRUD API, so create one directly in the database:
+
+```bash
+psql -U postgres -h localhost -d minihr -c \
+  "INSERT INTO departments (department_uuid, name) VALUES (gen_random_uuid(), 'People Operations');"
+```
+
+Alternatively, mark every uploaded document as General, but search and answer
+still need a valid `department_id`.
 
 ## 7. Start the API and workers
 
@@ -207,16 +227,16 @@ or by adding LangChain.
 
 Known-good pins on Python 3.14:
 
-- `PyMuPDF==1.27.2`
-- `cohere==7.3.1`
+- `PyMuPDF==2.1`
+- `cohere==7.3.2`
 - `asyncpg==0.32.0`
 - `psycopg2-binary==2.9.13`
-- `SQLAlchemy==2.0.44`
-- `greenlet==3.3.0`
+- `SQLAlchemy==2.1.9`
+- `greenlet==3.5.6`
 
 ### `pydantic.v1.errors.ConfigError` from Cohere
 
-You are on an old Cohere release. Use `cohere==7.3.1` (or newer) as pinned in
+You are on an old Cohere release. Use `cohere==7.3.2` (or newer) as pinned in
 `requirements.txt`.
 
 ### `psycopg2` build error
