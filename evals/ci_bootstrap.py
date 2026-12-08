@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
-"""Prepare the real-evaluation corpus and emit bounded, live CI diagnostics."""
+"""Prepare an empty database for the real-pipeline evaluation (CI use).
+
+Steps, all through the public API plus one SQL insert:
+  1. create a test department (no API endpoint exists for this),
+  2. upload the two NileBridge corpus files with explicit language and
+     effective-date metadata,
+  3. run process-and-push and wait for the active index generation.
+
+Requires a running API (uvicorn) and Celery worker. On success it prints
+`PROJECT_ID=<n>` and `DEPARTMENT_ID=<n>` lines for the next CI step.
+"""
+
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -18,21 +29,38 @@ DATASET = ROOT / "evals" / "golden_real.json"
 
 
 def log(message: str) -> None:
-    stamp = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
-    print(f"[{stamp}] {message}", flush=True)
+    """Progress goes to stderr so stdout stays clean for `. bootstrap.out`."""
+    print(f"[bootstrap {time.strftime('%H:%M:%S')}] {message}", file=sys.stderr, flush=True)
 
 
-def _create_department(name: str) -> int:
-    log("Connecting to PostgreSQL to create the CI department...")
-    conn = psycopg2.connect(
+def _connect():
+    return psycopg2.connect(
+        connect_timeout=10,
         host=os.environ["POSTGRES_HOST"],
         port=int(os.environ.get("POSTGRES_PORT", "5432")),
         user=os.environ["POSTGRES_USERNAME"],
         password=os.environ["POSTGRES_PASSWORD"],
         dbname=os.environ["POSTGRES_MAIN_DATABASE"],
-        connect_timeout=10,
-        application_name="ci_bootstrap",
     )
+
+
+def _latest_run(project_id: int):
+    """Return (status, error) of the newest indexing run, or None."""
+    conn = _connect()
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT status, error FROM project_index_runs "
+                "WHERE project_id = %s ORDER BY created_at DESC LIMIT 1",
+                (project_id,),
+            )
+            return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def _create_department(name: str) -> int:
+    conn = _connect()
     try:
         with conn, conn.cursor() as cur:
             cur.execute(
@@ -40,29 +68,31 @@ def _create_department(name: str) -> int:
                 "VALUES (gen_random_uuid(), %s) RETURNING department_id",
                 (name,),
             )
-            department_id = int(cur.fetchone()[0])
-        log(f"Created CI department with id={department_id}.")
-        return department_id
+            return int(cur.fetchone()[0])
     finally:
         conn.close()
 
 
 def _wait_for_health(client: httpx.Client, timeout: int) -> None:
-    log(f"Waiting up to {timeout}s for API readiness at {client.base_url}...")
+    """Wait for the API, retaining the last HTTP/connection failure.
+
+    Prefer an explicit /health endpoint when the application provides one.
+    FastAPI does not create /health automatically, so fall back to its default
+    /openapi.json endpoint only when /health returns 404.
+    """
     deadline = time.monotonic() + timeout
     last_problem = "no response received"
-    last_log = 0.0
 
     while time.monotonic() < deadline:
         try:
             response = client.get("/health")
             if response.status_code == 200:
-                log("API readiness confirmed by /health (HTTP 200).")
                 return
             if response.status_code == 404:
+                # /health is not registered. Use FastAPI's default schema route
+                # as a process-readiness check instead of waiting on a missing route.
                 response = client.get("/openapi.json")
                 if response.status_code == 200:
-                    log("API readiness confirmed by /openapi.json (HTTP 200).")
                     return
             body = " ".join(response.text.split())[:300]
             last_problem = (
@@ -72,47 +102,39 @@ def _wait_for_health(client: httpx.Client, timeout: int) -> None:
         except httpx.HTTPError as exc:
             last_problem = f"{type(exc).__name__}: {exc}"
 
-        now = time.monotonic()
-        if now - last_log >= 15:
-            log(f"API not ready yet: {last_problem}")
-            last_log = now
         time.sleep(2)
 
-    raise RuntimeError(f"API not ready within {timeout}s. Last probe: {last_problem}")
+    raise RuntimeError(
+        f"API did not become healthy within {timeout}s. Last probe: {last_problem}"
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--project-id", type=int, default=1)
-    parser.add_argument("--health-timeout", type=int, default=120)
     parser.add_argument("--index-timeout", type=int, default=600)
     args = parser.parse_args()
 
-    if args.health_timeout <= 0 or args.index_timeout <= 0:
-        parser.error("timeouts must be positive")
-
-    log("Loading real-evaluation corpus metadata...")
-    dataset = json.loads(DATASET.read_text(encoding="utf-8"))
-    documents = dataset.get("corpus_documents")
-    if not isinstance(documents, list) or not documents:
-        raise ValueError("golden_real.json has no corpus_documents list")
-    for document in documents:
-        path = ROOT / document["path"]
-        if not path.is_file():
-            raise FileNotFoundError(f"Corpus document not found: {path}")
+    # Hard stop: if anything blocks (DB lock, hung socket), print every thread's
+    # stack to stderr and exit instead of hanging the CI job for an hour.
+    faulthandler.dump_traceback_later(args.index_timeout + 300, exit=True)
 
     headers = {"X-API-Key": os.environ.get("API_KEY", "")}
-    timeout = httpx.Timeout(connect=5.0, read=20.0, write=60.0, pool=5.0)
+    dataset = json.loads(DATASET.read_text(encoding="utf-8"))
 
-    with httpx.Client(base_url=args.base_url, headers=headers, timeout=timeout) as client:
-        _wait_for_health(client, timeout=args.health_timeout)
+    with httpx.Client(base_url=args.base_url, headers=headers, timeout=60) as client:
+        log("waiting for API health")
+        _wait_for_health(client, timeout=120)
+        log("API is up")
+
+        # Do not write to PostgreSQL until the API is ready. This also avoids
+        # creating an orphaned duplicate department when readiness fails/retries.
         department_id = _create_department("CI Eval")
+        log(f"created department {department_id}")
 
-        for index, document in enumerate(documents, start=1):
+        for document in dataset["corpus_documents"]:
             path = ROOT / document["path"]
-            log(f"Uploading corpus file {index}/{len(documents)}: {path.name}...")
-            started = time.monotonic()
             with path.open("rb") as handle:
                 response = client.post(
                     f"/api/v1/data/upload/{args.project_id}",
@@ -124,62 +146,44 @@ def main() -> int:
                     },
                 )
             if response.status_code != 200:
-                raise RuntimeError(
-                    f"Upload failed for {path.name}: HTTP {response.status_code}: "
-                    f"{response.text[:1000]}"
-                )
-            log(f"Uploaded {path.name} in {time.monotonic() - started:.1f}s.")
+                raise RuntimeError(f"Upload failed for {path.name}: {response.text}")
+            log(f"uploaded {path.name}")
 
-        log("Submitting process-and-push request (HTTP timeout: 60s)...")
-        started = time.monotonic()
         response = client.post(
             f"/api/v1/data/process-and-push/{args.project_id}",
             json={"do_reset": 0},
-            timeout=httpx.Timeout(connect=5.0, read=60.0, write=60.0, pool=5.0),
         )
-        log(f"process-and-push returned HTTP {response.status_code} after "
-            f"{time.monotonic() - started:.1f}s.")
         if response.status_code != 200:
-            raise RuntimeError(
-                f"process-and-push failed: HTTP {response.status_code}: "
-                f"{response.text[:1000]}"
-            )
+            raise RuntimeError(f"process-and-push failed: {response.text}")
+        log(f"process-and-push queued: {response.text[:200]}")
 
-        log(f"Waiting up to {args.index_timeout}s for project {args.project_id} "
-            "to report an active index generation...")
+        # The info endpoint returns 400 until an active generation exists, so
+        # also read the run row: a FAILED run will never become active, and
+        # polling it until the timeout only hides the real error.
         deadline = time.monotonic() + args.index_timeout
-        last_status = "no response received"
-        last_log = 0.0
-        polls = 0
+        last_status = None
         while time.monotonic() < deadline:
-            polls += 1
-            info = client.get(
-                f"/api/v1/nlp/index/info/{args.project_id}",
-                timeout=httpx.Timeout(connect=5.0, read=15.0, write=15.0, pool=5.0),
-            )
+            info = client.get(f"/api/v1/nlp/index/info/{args.project_id}")
             if info.status_code == 200:
-                log(f"Index is active (HTTP 200; polls={polls}).")
+                log("active index generation is ready")
                 break
-            body = " ".join(info.text.split())[:250]
-            last_status = f"HTTP {info.status_code}: {body}"
-            now = time.monotonic()
-            if now - last_log >= 20:
-                elapsed = args.index_timeout - max(0, int(deadline - now))
-                log(f"Index not active yet after {elapsed}s: {last_status}")
-                last_log = now
-            if info.status_code in (401, 403, 404, 500, 502, 503, 504):
-                raise RuntimeError(
-                    "Index-info endpoint returned a non-retryable status: " + last_status
-                )
+
+            run = _latest_run(args.project_id)
+            status, error = run if run else (None, None)
+            if status != last_status:
+                log(f"index run status: {status} (info HTTP {info.status_code})")
+                last_status = status
+            if status == "FAILED":
+                raise RuntimeError(f"Indexing run FAILED: {error}")
             time.sleep(5)
         else:
             raise RuntimeError(
-                f"Indexing did not finish within {args.index_timeout}s after "
-                f"{polls} polls. Last response: {last_status}"
+                f"Indexing did not finish within {args.index_timeout}s "
+                f"(last run status: {last_status})"
             )
 
-    print(f"PROJECT_ID={args.project_id}", flush=True)
-    print(f"DEPARTMENT_ID={department_id}", flush=True)
+    print(f"PROJECT_ID={args.project_id}")
+    print(f"DEPARTMENT_ID={department_id}")
     return 0
 
 
@@ -187,5 +191,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:  # noqa: BLE001
-        log(f"BOOTSTRAP FAILED: {type(exc).__name__}: {exc}")
+        print(f"Bootstrap failed: {exc}", file=sys.stderr)
         raise SystemExit(1)

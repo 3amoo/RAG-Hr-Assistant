@@ -95,7 +95,15 @@ jobs:
 
       - name: Index the evaluation corpus
         id: bootstrap
-        run: .venv/bin/python evals/ci_bootstrap.py > bootstrap.out && cat bootstrap.out
+        shell: bash  # implies pipefail, so a failing script fails the step
+        timeout-minutes: 15
+        run: .venv/bin/python -u evals/ci_bootstrap.py | tee bootstrap.out
+
+      - name: Show API and worker logs on failure
+        if: failure() || cancelled()
+        run: |
+          echo "=== celery.log (last 150 lines) ==="; tail -n 150 celery.log || true
+          echo "=== api.log (last 80 lines) ===";     tail -n 80 api.log || true
 
       - name: Run real evaluation (smoke subset)
         run: |
