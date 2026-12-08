@@ -20,6 +20,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from routes import base, data, nlp
 from helpers.config import get_settings
+from helpers.request_id import RequestIdMiddleware
 from stores.llm.LLMProviderFactory import LLMProviderFactory
 from stores.vectordb.providers.PGVectorProvider import PGVectorProvider
 from stores.llm.templates.template_parser import TemplateParser
@@ -42,6 +43,7 @@ from sqlalchemy.engine import URL
 # ======================================================
 
 app = FastAPI()
+app.add_middleware(RequestIdMiddleware)
 
 # Setup Prometheus metrics
 setup_metrics(app, metrics_path=get_settings().METRICS_PATH)

@@ -13,6 +13,7 @@ from models.RagModels import Citation, RagAnswer
 from stores.llm.LLMEnums import DocumentTypeEnum
 from stores.llm.templates.template_parser import TemplateParser
 from utils.chunk_header import build_chunk_embedding_text
+from utils.arabic import normalize_arabic_for_search
 from utils.search_text import tokenize
 
 # ======================================================
@@ -91,8 +92,8 @@ class NLPController(BaseController):
         texts = [chunk.chunk_text for chunk in chunks]
         metadata = [chunk.chunk_metadata for chunk in chunks]
 
-        # Add contextual headers only to the embedding input.
-        embedding_texts = texts
+        # Headers and Arabic folding change the embedding input only.
+        embedding_texts = list(texts)
 
         if self.app_settings.CHUNK_CONTEXT_HEADER:
             embedding_texts = [
@@ -101,6 +102,11 @@ class NLPController(BaseController):
                     metadata=chunk.chunk_metadata,
                 )
                 for chunk in chunks
+            ]
+
+        if getattr(self.app_settings, "ARABIC_NORMALIZE_EMBEDDINGS", False):
+            embedding_texts = [
+                normalize_arabic_for_search(value) for value in embedding_texts
             ]
 
         vectors = await self._call_with_timeout(
@@ -153,10 +159,15 @@ class NLPController(BaseController):
         query_vector = None
         collection_name = self.create_collection_name(project_id=project.project_id)
 
-        # step2: get text embedding vector
+        # step2: get text embedding vector (Arabic folding only for embedding input)
+        embedding_text = (
+            normalize_arabic_for_search(text)
+            if getattr(self.app_settings, "ARABIC_NORMALIZE_EMBEDDINGS", False)
+            else text
+        )
         vectors = await self._call_with_timeout(
             self.embedding_client.embed_text(
-                text=text,
+                text=embedding_text,
                 document_type=DocumentTypeEnum.QUERY.value,
             )
         )
@@ -348,6 +359,7 @@ class NLPController(BaseController):
             citations=[],
             low_confidence=True,
             confidence_reason=reason,
+            answer_status="refused",
         )
 
     def _upstream_error(self, message: str) -> RagAnswer:
@@ -358,6 +370,29 @@ class NLPController(BaseController):
             confidence_reason=None,
             upstream_error=message,
         )
+
+    REFUSAL_PHRASES = (
+        "لم ترد هذه المعلومة في المستندات المقدمة",
+        "The provided documents do not state this",
+        "لا تتوفر معلومات كافية في المستندات المفهرسة للإجابة عن هذا السؤال",
+        "The available documents do not contain sufficient information to answer this question",
+    )
+    LIMITED_MIN_CHARS = 25
+
+    @classmethod
+    def _answer_status(cls, answer_text: str, refusal: bool, citation_count: int) -> str:
+        """Display state only. It never changes low_confidence or refusal metrics."""
+        if not refusal:
+            return "answered"
+        if citation_count == 0:
+            return "refused"
+
+        remainder = answer_text or ""
+        for phrase in cls.REFUSAL_PHRASES:
+            remainder = remainder.replace(phrase, " ")
+        remainder = re.sub(r"[\W_]+", "", remainder)
+
+        return "limited" if len(remainder) >= cls.LIMITED_MIN_CHARS else "refused"
 
     def _needs_query_rewrite(self, query: str, history: list[dict] | None) -> bool:
         if not history:
@@ -550,6 +585,9 @@ class NLPController(BaseController):
         return RagAnswer(
             answer=answer_text,
             citations=[self._build_citation(doc) for doc in selected_documents],
+            answer_status=self._answer_status(
+                answer_text, bool(model_refusal), len(selected_documents)
+            ),
             low_confidence=model_refusal,
             confidence_reason=(
                 "model_refusal"

@@ -133,6 +133,9 @@ def _install_upload_fakes(monkeypatch, tmp_path, store):
         def validate_uploaded_file(self, file):
             return True, "valid"
 
+        def validate_file_signature(self, filename, header):
+            return True
+
         def get_asset_name_key(self, filename):
             return filename.casefold()
 
@@ -290,4 +293,39 @@ async def test_database_content_unique_constraint_handles_upload_race(
     )
 
     assert response.status_code == 409
+    assert not list(tmp_path.glob("new_*"))
+
+
+@pytest.mark.asyncio
+async def test_bad_file_signature_is_rejected_with_415(monkeypatch, tmp_path):
+    store = FakeAssetStore()
+    request, settings = _install_upload_fakes(monkeypatch, tmp_path, store)
+
+    def reject(self, filename, header):
+        raise ValueError("The uploaded file is not a valid PDF file.")
+
+    monkeypatch.setattr(
+        data_routes.DataController, "validate_file_signature", reject
+    )
+
+    response = await _call_upload("x.pdf", b"hello", request, settings)
+
+    assert response.status_code == 415
+    assert store.assets == []
+
+
+@pytest.mark.asyncio
+async def test_invalid_utf8_after_header_is_rejected(monkeypatch, tmp_path):
+    store = FakeAssetStore()
+    request, settings = _install_upload_fakes(monkeypatch, tmp_path, store)
+
+    response = await _call_upload(
+        "x.txt",
+        b"valid start" + b"\xff\xfe",
+        request,
+        settings,
+    )
+
+    assert response.status_code == 400
+    assert json.loads(response.body) == {"signal": "file_upload_failed"}
     assert not list(tmp_path.glob("new_*"))

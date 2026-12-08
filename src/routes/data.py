@@ -26,6 +26,8 @@ from datetime import date, datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from models.DepartmentModel import DepartmentModel
 import hashlib
+import codecs
+
 
 
 
@@ -133,6 +135,19 @@ async def upload_data(
             }
         )
 
+    header = await file.read(2048)
+    await file.seek(0)
+    try:
+        data_controller.validate_file_signature(
+            filename=file.filename,
+            header=header,
+        )
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            content={"detail": str(exc)},
+        )
+
     project_model = await ProjectModel.create_instance(
         db_client=request.app.db_client
     )
@@ -209,6 +224,10 @@ async def upload_data(
     max_bytes = app_settings.FILE_MAX_SIZE * data_controller.size_scale
     digest = hashlib.sha256()
 
+
+    is_text_upload = file_path.lower().endswith(".txt")
+    utf8_decoder = codecs.getincrementaldecoder("utf-8-sig")()
+
     try:
         written = 0
 
@@ -221,11 +240,16 @@ async def upload_data(
                         "uploaded file exceeds the configured size limit"
                     )
 
+                if is_text_upload:
+                    utf8_decoder.decode(chunk, final=False)  # raises on bad UTF-8
+
                 digest.update(chunk)
                 await f.write(chunk)
 
-        content_sha256 = digest.hexdigest()
+        if is_text_upload:
+            utf8_decoder.decode(b"", final=True)
 
+        content_sha256 = digest.hexdigest()
     except Exception as e:
         if os.path.exists(temp_path):
             os.remove(temp_path)

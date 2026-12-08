@@ -141,8 +141,12 @@ class LexicalVectorDB:
         generation_id=None,
         project_id=None,
         department_id=None,
+        query_text=None,
+        language=None,
+        doc_type=None,
+        as_of=None,
     ):
-        query_tokens = tokenize(self.state["query"])
+        query_tokens = tokenize(query_text or self.state["query"])
         scored = [
             (lexical_score(query_tokens, tokens, self.idf), index)
             for index, tokens in enumerate(self.corpus_tokens)

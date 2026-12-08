@@ -9,6 +9,8 @@ from fastapi import UploadFile
 from models import ResponseSignal
 import re
 import os
+import codecs
+from pathlib import Path
 
 
 # ======================================================
@@ -17,6 +19,7 @@ import os
 # - DataController — validate and stage uploaded documents
 #   - __init__ — initialize instance state and dependencies
 #   - validate_uploaded_file — check file type and size before storage
+#   - validate_file_signature — check PDF/UTF-8 content before storage
 #   - generate_unique_filepath — build a collision-free storage path
 #   - get_clean_file_name — sanitize an uploaded file name
 # ======================================================
@@ -37,6 +40,32 @@ class DataController(BaseController):
             return False, ResponseSignal.FILE_SIZE_EXCEEDED.value
 
         return True, ResponseSignal.FILE_VALIDATED_SUCCESS.value
+
+
+    def validate_file_signature(self, filename: str, header: bytes) -> bool:
+        """Cheap content check on the first bytes. Raises ValueError on mismatch."""
+        suffix = Path(filename or "").suffix.lower()
+
+        if not header:
+            raise ValueError("The uploaded file is empty.")
+
+        if suffix == ".pdf":
+            if not header.startswith(b"%PDF-"):
+                raise ValueError("The uploaded file is not a valid PDF file.")
+            return True
+
+        if suffix == ".txt":
+            # The sample may cut a multi-byte character; the full file is
+            # validated while it is saved (see upload route).
+            decoder = codecs.getincrementaldecoder("utf-8-sig")()
+            try:
+                decoder.decode(header, final=False)
+            except UnicodeDecodeError as exc:
+                raise ValueError("The uploaded text file must be UTF-8 encoded.") from exc
+            return True
+
+        raise ValueError("Only PDF and UTF-8 text files are supported.")
+
 
     def generate_unique_filepath(self, orig_file_name: str, project_id: str):
 

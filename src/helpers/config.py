@@ -91,6 +91,7 @@ class Settings(BaseSettings):
 
     # Chunking / embedding input
     CHUNK_CONTEXT_HEADER: bool = False
+    ARABIC_NORMALIZE_EMBEDDINGS: bool = False
 
 
 @lru_cache
