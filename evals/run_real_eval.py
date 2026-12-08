@@ -557,6 +557,9 @@ async def _run(args: argparse.Namespace) -> int:
             default_vector_size=settings.EMBEDDING_MODEL_SIZE,
             index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
             hnsw_ef_search=settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH,
+            hybrid_search_enabled=settings.HYBRID_SEARCH_ENABLED,
+            hybrid_candidate_limit=settings.HYBRID_SEARCH_CANDIDATE_LIMIT,
+            rrf_k=settings.HYBRID_RRF_K,
         )
         await vectordb_client.connect()
 
@@ -738,6 +741,11 @@ async def _run(args: argparse.Namespace) -> int:
                 "embedding_size": settings.EMBEDDING_MODEL_SIZE,
                 "distance_method": settings.VECTOR_DB_DISTANCE_METHOD,
                 "minimum_retrieval_score": settings.MIN_RETRIEVAL_SCORE,
+                "hybrid_search_enabled": settings.HYBRID_SEARCH_ENABLED,
+                "hybrid_search_candidate_limit": settings.HYBRID_SEARCH_CANDIDATE_LIMIT,
+                "hybrid_rrf_k": settings.HYBRID_RRF_K,
+                "rerank_enabled": settings.RERANK_ENABLED,
+                "rerank_candidate_limit": settings.RERANK_CANDIDATE_LIMIT,
                 "top_k": args.top_k,
             },
             "summary": summarize_case_results(case_results),
