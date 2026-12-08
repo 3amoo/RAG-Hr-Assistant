@@ -30,3 +30,92 @@ jobs:
 
       - name: Run offline evaluation
         run: .venv/bin/python evals/run_eval.py
+
+  real-eval:
+    # Live provider calls: needs the NVIDIA_API_KEY secret, which GitHub does
+    # not expose to pull requests from forks.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      pgvector:
+        image: pgvector/pgvector:0.8.0-pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: minihr
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:3.13
+        ports: ["5672:5672"]
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      API_KEY: ci-eval-key
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_MAIN_DATABASE: minihr
+      CELERY_BROKER_URL: amqp://guest:guest@localhost:5672//
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install --only-binary=:all: -r src/requirements.txt
+
+      - name: Prepare configuration and migrate database
+        run: |
+          cp src/.env.example src/.env
+          cd src/models/db_schemes/mini_hr
+          ../../../../.venv/bin/alembic -c alembic.ini upgrade head
+
+      - name: Start API and Celery worker
+        working-directory: src
+        run: |
+          nohup ../.venv/bin/python -m celery -A celery_app worker \
+            --queues=default,file_processing,data_indexing --loglevel=info \
+            > ../celery.log 2>&1 &
+          nohup ../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 \
+            > ../api.log 2>&1 &
+
+      - name: Index the evaluation corpus
+        id: bootstrap
+        run: .venv/bin/python evals/ci_bootstrap.py | tee bootstrap.out
+
+      - name: Run real evaluation (smoke subset)
+        run: |
+          set -a; . ./bootstrap.out; set +a
+          .venv/bin/python evals/run_real_eval.py \
+            --project-id "$PROJECT_ID" --department-id "$DEPARTMENT_ID" \
+            --case-id NB-EN-001 --case-id NB-EN-009 --case-id NB-EN-015 \
+            --case-id NB-EN-020 --case-id NB-EN-U01 \
+            --case-id NB-AR-001 --case-id NB-AR-009 --case-id NB-AR-015 \
+            --case-id NB-AR-020 --case-id NB-AR-U01 \
+            --output evals/results/ci_real_eval.json \
+            --min-hit-at-k 0.8 --min-refusal-accuracy 0.8 \
+            --confirm-live-calls
+
+      - name: Upload results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-eval
+          path: |
+            evals/results/
+            api.log
+            celery.log

@@ -311,6 +311,16 @@ def _parse_args() -> argparse.Namespace:
         help="Output JSON path (default: evals/results/real_eval_<timestamp>.json).",
     )
     parser.add_argument(
+        "--min-hit-at-k",
+        type=float,
+        help="Exit with code 1 if the hit@k rate is below this value (0-1).",
+    )
+    parser.add_argument(
+        "--min-refusal-accuracy",
+        type=float,
+        help="Exit with code 1 if refusal accuracy is below this value (0-1).",
+    )
+    parser.add_argument(
         "--confirm-live-calls",
         action="store_true",
         help="Required acknowledgement that real embedding/generation calls will run.",
@@ -792,7 +802,18 @@ async def _run(args: argparse.Namespace) -> int:
             f"{human['pending_case_count']} pending"
         )
         print(f"Results saved to: {output_path}")
-        return 1 if summary["upstream_error_count"] else 0
+        failures = []
+        if summary["upstream_error_count"]:
+            failures.append(f"{summary['upstream_error_count']} upstream error(s)")
+        for label, actual, minimum in (
+            ("hit@k", summary["hit_at_k_rate"], args.min_hit_at_k),
+            ("refusal accuracy", summary["refusal_accuracy"], args.min_refusal_accuracy),
+        ):
+            if minimum is not None and (actual is None or actual < minimum):
+                failures.append(f"{label} {actual} is below the minimum {minimum}")
+        for failure in failures:
+            print(f"GATE FAILED: {failure}", file=sys.stderr)
+        return 1 if failures else 0
 
     finally:
         if vectordb_client is not None:
