@@ -78,6 +78,13 @@ jobs:
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install --only-binary=:all: -r src/requirements.txt
 
+      - name: Check required secrets
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then
+            echo "::error::NVIDIA_API_KEY is empty. Add it under Settings > Secrets and variables > Actions > Repository secrets (an Environment or Dependabot secret is not visible here)."
+            exit 1
+          fi
+
       - name: Prepare configuration and migrate database
         run: |
           cp src/.env.example src/.env
