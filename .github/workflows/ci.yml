@@ -78,6 +78,13 @@ jobs:
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install --only-binary=:all: -r src/requirements.txt
 
+      - name: Check required secrets
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then
+            echo "::error::NVIDIA_API_KEY is empty. Add it under Settings > Secrets and variables > Actions > Repository secrets (an Environment or Dependabot secret is not visible here)."
+            exit 1
+          fi
+
       - name: Prepare configuration and migrate database
         run: |
           cp src/.env.example src/.env
@@ -86,16 +93,45 @@ jobs:
 
       - name: Start API and Celery worker
         working-directory: src
+        shell: bash
         run: |
           nohup ../.venv/bin/python -m celery -A celery_app worker \
             --queues=default,file_processing,data_indexing --loglevel=info \
             > ../celery.log 2>&1 &
+          CELERY_PID=$!
           nohup ../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 \
             > ../api.log 2>&1 &
+          API_PID=$!
+
+          # Fail here, with the real traceback, if either process dies or the
+          # API never answers, instead of letting the next step guess.
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+              echo "API healthy after ~$((i*2))s"; break
+            fi
+            if ! kill -0 "$API_PID" 2>/dev/null; then
+              echo "::error::uvicorn exited during startup"; cat ../api.log; exit 1
+            fi
+            if ! kill -0 "$CELERY_PID" 2>/dev/null; then
+              echo "::error::celery worker exited during startup"; cat ../celery.log; exit 1
+            fi
+            sleep 2
+          done
+          if ! curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+            echo "::error::API not healthy after 180s"; cat ../api.log; exit 1
+          fi
 
       - name: Index the evaluation corpus
         id: bootstrap
-        run: .venv/bin/python evals/ci_bootstrap.py | tee bootstrap.out
+        shell: bash  # implies pipefail, so a failing script fails the step
+        timeout-minutes: 15
+        run: .venv/bin/python -u evals/ci_bootstrap.py | tee bootstrap.out
+
+      - name: Show API and worker logs on failure
+        if: failure() || cancelled()
+        run: |
+          echo "=== celery.log (last 150 lines) ==="; tail -n 150 celery.log || true
+          echo "=== api.log (last 80 lines) ===";     tail -n 80 api.log || true
 
       - name: Run real evaluation (smoke subset)
         run: |
