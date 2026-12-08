@@ -95,7 +95,7 @@ jobs:
 
       - name: Index the evaluation corpus
         id: bootstrap
-        run: .venv/bin/python evals/ci_bootstrap.py | tee bootstrap.out
+        run: .venv/bin/python evals/ci_bootstrap.py > bootstrap.out && cat bootstrap.out
 
       - name: Run real evaluation (smoke subset)
         run: |
