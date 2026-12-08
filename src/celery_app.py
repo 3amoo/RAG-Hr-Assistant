@@ -61,6 +61,9 @@ async def get_setup_utils():
         default_vector_size=settings.EMBEDDING_MODEL_SIZE,
         index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
         hnsw_ef_search=settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH,
+        hybrid_search_enabled=settings.HYBRID_SEARCH_ENABLED,
+        hybrid_candidate_limit=settings.HYBRID_SEARCH_CANDIDATE_LIMIT,
+        rrf_k=settings.HYBRID_RRF_K,
     )
     await vectordb_client.connect()
 

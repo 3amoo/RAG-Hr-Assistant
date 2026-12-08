@@ -9,6 +9,7 @@ import logging
 from typing import List
 from models.db_schemes import RetrievedDocument
 from sqlalchemy.sql import text as sql_text
+from utils.search_text import build_keyword_query
 import json
 
 
@@ -63,11 +64,21 @@ class PGVectorProvider(VectorDBInterface):
         distance_method: str = None,
         index_threshold: int = 100,
         hnsw_ef_search: int = 40,
+        hybrid_search_enabled: bool = False,
+        hybrid_candidate_limit: int = 30,
+        rrf_k: int = 60,
     ):
         self.db_client = db_client
         self.default_vector_size = default_vector_size
 
         self.index_threshold = index_threshold
+        self.hybrid_search_enabled = bool(hybrid_search_enabled)
+        self.hybrid_candidate_limit = int(hybrid_candidate_limit)
+        self.rrf_k = int(rrf_k)
+        if self.hybrid_candidate_limit < 1:
+            raise ValueError("hybrid_candidate_limit must be positive")
+        if self.rrf_k < 1:
+            raise ValueError("rrf_k must be positive")
         self.hnsw_ef_search = int(hnsw_ef_search)
         if not 1 <= self.hnsw_ef_search <= 1000:
             raise ValueError("hnsw_ef_search must be between 1 and 1000")
@@ -503,6 +514,10 @@ class PGVectorProvider(VectorDBInterface):
         generation_id=None,
         project_id: int | None = None,
         department_id: int | None = None,
+        query_text: str | None = None,
+        language: str | None = None,
+        doc_type: str | None = None,
+        as_of: str | None = None,
     ):
         if not generation_id:
             self.logger.error("generation_id is required for search: %s", collection_name)
@@ -519,49 +534,38 @@ class PGVectorProvider(VectorDBInterface):
         vector_value = "[" + ",".join(str(value) for value in vector) + "]"
         table = _quote_ident(collection_name)
         vec_col = PgVectorTableSchemeEnums.VECTOR.value
+        text_col = PgVectorTableSchemeEnums.TEXT.value
+        chunk_col = PgVectorTableSchemeEnums.CHUNK_ID.value
+        metadata_col = PgVectorTableSchemeEnums.METADATA.value
+        generation_col = PgVectorTableSchemeEnums.GENERATION_ID.value
+        text_search_col = PgVectorTableSchemeEnums.TEXT_SEARCH.value
 
         if self.distance_method == PgVectorDistanceMethodEnums.COSINE.value:
             score_expr = f"1 - (v.{vec_col} <=> :vector)"
+            hybrid_score_expr = f"1 - (f.{vec_col} <=> :vector)"
             order_expr = f"v.{vec_col} <=> :vector"
+            hybrid_order_expr = f"filtered.{vec_col} <=> :vector"
         elif self.distance_method == PgVectorDistanceMethodEnums.DOT.value:
             score_expr = f"- (v.{vec_col} <#> :vector)"
+            hybrid_score_expr = f"- (f.{vec_col} <#> :vector)"
             order_expr = f"v.{vec_col} <#> :vector"
+            hybrid_order_expr = f"filtered.{vec_col} <#> :vector"
         else:
             raise ValueError(f"Unsupported pgvector distance method: {self.distance_method}")
 
-        # Read the active generation from projects in the same SQL statement
-        # as retrieval. This avoids using a generation ID that became stale
-        # while a reset was activating its replacement generation.
-        query = sql_text(
-            f"""
-            SELECT
-                v.{PgVectorTableSchemeEnums.TEXT.value} AS text,
-                {score_expr} AS score,
-                v.{PgVectorTableSchemeEnums.CHUNK_ID.value} AS chunk_id,
-                v.{PgVectorTableSchemeEnums.METADATA.value} AS doc_metadata,
-                c.chunk_hash AS chunk_hash
-            FROM {table} AS v
-            JOIN projects AS p
-                ON p.project_id = :project_id
-            JOIN chunks AS c
-                ON c.chunk_id = v.{PgVectorTableSchemeEnums.CHUNK_ID.value}
-            JOIN assets AS a
-                ON a.asset_id = c.chunk_asset_id
-            WHERE v.{PgVectorTableSchemeEnums.GENERATION_ID.value}
-                    = p.active_generation_id
-            AND c.chunk_project_id = p.project_id
-            AND a.asset_project_id = p.project_id
-            AND c.chunk_retired_at IS NULL
-            AND c.chunk_batch_id IS NULL
-            AND (
-                a.department_id = :department_id
-                OR (a.department_id IS NULL AND a.is_general IS TRUE)
-            )
-            ORDER BY {order_expr} ASC
-            LIMIT :limit
-            """
-        )
-
+        # Both retrieval branches must apply the same project, generation,
+        # department/General and metadata filters before ranking.
+        filters = [
+            f"v.{generation_col} = p.active_generation_id",
+            "c.chunk_project_id = p.project_id",
+            "a.asset_project_id = p.project_id",
+            "c.chunk_retired_at IS NULL",
+            "c.chunk_batch_id IS NULL",
+            (
+                "(a.department_id = :department_id "
+                "OR (a.department_id IS NULL AND a.is_general IS TRUE))"
+            ),
+        ]
         params = {
             "vector": vector_value,
             "limit": int(limit),
@@ -569,13 +573,139 @@ class PGVectorProvider(VectorDBInterface):
             "department_id": int(department_id),
         }
 
+        if language:
+            filters.append(f"v.{metadata_col}->>'language' = :language")
+            params["language"] = language
+        if doc_type:
+            filters.append(f"v.{metadata_col}->>'doc_type' = :doc_type")
+            params["doc_type"] = doc_type
+        if as_of:
+            # Keep undated chunks visible; exclude documents that become
+            # effective after the requested reference date.
+            filters.append(
+                f"(v.{metadata_col}->>'effective_date' IS NULL "
+                f"OR v.{metadata_col}->>'effective_date' <= :as_of)"
+            )
+            params["as_of"] = str(as_of)
+
+        where_clause = "\n            AND ".join(filters)
+
+        # Read the active generation from projects in the same SQL statement
+        # as retrieval. This avoids using a generation ID that became stale
+        # while a reset was activating its replacement generation.
+        if self.hybrid_search_enabled and query_text and query_text.strip():
+            # Match any meaningful query term instead of requiring every term.
+            # The raw question is kept for the vector branch; the keyword branch
+            # uses tokenised terms joined by the websearch OR operator.
+            keyword_query = build_keyword_query(query_text) or query_text
+
+            candidate_limit = max(int(limit), int(self.hybrid_candidate_limit))
+            params["candidate_limit"] = candidate_limit
+            params["query_text"] = keyword_query
+            params["rrf_k"] = int(self.rrf_k)
+            query = sql_text(
+                f"""
+                WITH filtered AS (
+                    SELECT
+                        v.id AS id,
+                        v.{text_col} AS text,
+                        v.{vec_col} AS vector,
+                        v.{chunk_col} AS chunk_id,
+                        v.{metadata_col} AS doc_metadata,
+                        v.{text_search_col} AS text_search,
+                        c.chunk_hash AS chunk_hash
+                    FROM {table} AS v
+                    JOIN projects AS p
+                        ON p.project_id = :project_id
+                    JOIN chunks AS c
+                        ON c.chunk_id = v.{chunk_col}
+                    JOIN assets AS a
+                        ON a.asset_id = c.chunk_asset_id
+                    WHERE {where_clause}
+                ),
+                vector_candidates AS (
+                    SELECT id, ROW_NUMBER() OVER (ORDER BY distance ASC) AS rank
+                    FROM (
+                        SELECT id, ({hybrid_order_expr}) AS distance
+                        FROM filtered
+                    ) AS distances
+                    ORDER BY distance ASC
+                    LIMIT :candidate_limit
+                ),
+                keyword_candidates AS (
+                    SELECT
+                        id,
+                        keyword_score,
+                        ROW_NUMBER() OVER (ORDER BY keyword_score DESC, id ASC) AS rank
+                    FROM (
+                        SELECT
+                            id,
+                            ts_rank_cd(
+                                text_search,
+                                websearch_to_tsquery('simple', :query_text)
+                            ) AS keyword_score
+                        FROM filtered
+                        WHERE text_search @@ websearch_to_tsquery('simple', :query_text)
+                    ) AS keyword_matches
+                    ORDER BY keyword_score DESC, id ASC
+                    LIMIT :candidate_limit
+                ),
+                fused AS (
+                    SELECT id, SUM(1.0 / (:rrf_k + rank)) AS rrf_score
+                    FROM (
+                        SELECT id, rank FROM vector_candidates
+                        UNION ALL
+                        SELECT id, rank FROM keyword_candidates
+                    ) AS ranked
+                    GROUP BY id
+                )
+                SELECT
+                    f.{text_col} AS text,
+                    {hybrid_score_expr} AS score,
+                    f.{chunk_col} AS chunk_id,
+                    f.doc_metadata AS doc_metadata,
+                    f.chunk_hash AS chunk_hash,
+                    fused.rrf_score AS rrf_score,
+                    vc.rank AS vector_rank,
+                    kc.rank AS keyword_rank,
+                    kc.keyword_score AS keyword_score
+                FROM fused
+                JOIN filtered AS f ON f.id = fused.id
+                LEFT JOIN vector_candidates AS vc ON vc.id = fused.id
+                LEFT JOIN keyword_candidates AS kc ON kc.id = fused.id
+                ORDER BY fused.rrf_score DESC, f.id ASC
+                LIMIT :limit
+                """
+            )
+        else:
+            query = sql_text(
+                f"""
+                SELECT
+                    v.{text_col} AS text,
+                    {score_expr} AS score,
+                    v.{chunk_col} AS chunk_id,
+                    v.{metadata_col} AS doc_metadata,
+                    c.chunk_hash AS chunk_hash
+                FROM {table} AS v
+                JOIN projects AS p
+                    ON p.project_id = :project_id
+                JOIN chunks AS c
+                    ON c.chunk_id = v.{chunk_col}
+                JOIN assets AS a
+                    ON a.asset_id = c.chunk_asset_id
+                WHERE {where_clause}
+                ORDER BY {order_expr} ASC
+                LIMIT :limit
+                """
+            )
 
         async with self.db_client() as session:
             async with session.begin():
                 if getattr(self, "hnsw_ef_search", None):
+                    candidate_limit = int(params.get("candidate_limit", limit))
                     await session.execute(
                         sql_text("SELECT set_config('hnsw.ef_search', :value, true)"),
-                        {"value": str(max(int(self.hnsw_ef_search), int(limit)))},
+                        {"value": str(max(int(self.hnsw_ef_search), candidate_limit))},
                     )
                 result = await session.execute(query, params)
                 records = result.fetchall()
@@ -586,6 +716,14 @@ class PGVectorProvider(VectorDBInterface):
             chunk_hash = getattr(record, "chunk_hash", None)
             if chunk_hash:
                 metadata["chunk_hash"] = chunk_hash
+            if getattr(record, "rrf_score", None) is not None:
+                metadata["rrf_score"] = float(record.rrf_score)
+                metadata["vector_rank"] = getattr(record, "vector_rank", None)
+                metadata["keyword_rank"] = getattr(record, "keyword_rank", None)
+                keyword_score = getattr(record, "keyword_score", None)
+                metadata["keyword_score"] = (
+                    float(keyword_score) if keyword_score is not None else None
+                )
             documents.append(
                 RetrievedDocument(
                     text=record.text,

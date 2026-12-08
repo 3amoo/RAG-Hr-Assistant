@@ -39,7 +39,6 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str
     POSTGRES_PORT: int
     POSTGRES_MAIN_DATABASE: str
-    CHUNK_CONTEXT_HEADER: str
 
     GENERATION_BACKEND: str
     EMBEDDING_BACKEND: str
@@ -71,6 +70,15 @@ class Settings(BaseSettings):
     # Retrievals scoring.
     MIN_RETRIEVAL_SCORE: float = 0.21
 
+    # Hybrid retrieval: merge vector and keyword ranks with reciprocal rank fusion.
+    HYBRID_SEARCH_ENABLED: bool = False
+    HYBRID_SEARCH_CANDIDATE_LIMIT: int = 30
+    HYBRID_RRF_K: int = 60
+
+    # Optional local reranking of the retrieved candidate set.
+    RERANK_ENABLED: bool = False
+    RERANK_CANDIDATE_LIMIT: int = 20
+
     # Celery configuration
     CELERY_BROKER_URL: str = ""
     CELERY_RESULT_BACKEND: str = ""
@@ -81,7 +89,7 @@ class Settings(BaseSettings):
     CELERY_FLOWER_PASSWORD: str = ""
     FLOWER_AUTH_USER: str = "admin"
 
-    # Chunls
+    # Chunking / embedding input
     CHUNK_CONTEXT_HEADER: bool = False
 
 

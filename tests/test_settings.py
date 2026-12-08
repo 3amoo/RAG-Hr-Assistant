@@ -9,6 +9,11 @@ def test_security_and_retrieval_defaults(monkeypatch):
         "METRICS_PATH",
         "MIN_RETRIEVAL_SCORE",
         "VECTOR_DB_PGVEC_HNSW_EF_SEARCH",
+        "HYBRID_SEARCH_ENABLED",
+        "HYBRID_SEARCH_CANDIDATE_LIMIT",
+        "HYBRID_RRF_K",
+        "RERANK_ENABLED",
+        "RERANK_CANDIDATE_LIMIT",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -20,6 +25,11 @@ def test_security_and_retrieval_defaults(monkeypatch):
     assert settings.FLOWER_AUTH_USER == "admin"
     assert settings.LLM_REQUEST_TIMEOUT_SECONDS == 30.0
     assert settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH == 40
+    assert settings.HYBRID_SEARCH_ENABLED is False
+    assert settings.HYBRID_SEARCH_CANDIDATE_LIMIT == 30
+    assert settings.HYBRID_RRF_K == 60
+    assert settings.RERANK_ENABLED is False
+    assert settings.RERANK_CANDIDATE_LIMIT == 20
 
 
 def test_hnsw_ef_search_can_be_configured(monkeypatch):

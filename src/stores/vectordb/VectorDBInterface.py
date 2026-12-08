@@ -78,6 +78,10 @@ class VectorDBInterface(ABC):
         generation_id=None,
         project_id: int | None = None,
         department_id: int | None = None,
+        query_text: str | None = None,
+        language: str | None = None,
+        doc_type: str | None = None,
+        as_of: str | None = None,
     ):
         raise NotImplementedError
 

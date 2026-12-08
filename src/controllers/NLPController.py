@@ -13,6 +13,7 @@ from models.RagModels import Citation, RagAnswer
 from stores.llm.LLMEnums import DocumentTypeEnum
 from stores.llm.templates.template_parser import TemplateParser
 from utils.chunk_header import build_chunk_embedding_text
+from utils.search_text import tokenize
 
 # ======================================================
 # Func.
@@ -138,6 +139,9 @@ class NLPController(BaseController):
         limit: int = 10,
         generation_id=None,
         department_id: int | None = None,
+        language: str | None = None,
+        doc_type: str | None = None,
+        as_of: str | None = None,
     ):
 
         if not generation_id:
@@ -166,16 +170,82 @@ class NLPController(BaseController):
         if not query_vector:
             return None
 
+        # A reranker needs a wider candidate set than the final prompt window.
+        rerank_enabled = bool(
+            getattr(self.app_settings, "RERANK_ENABLED", False)
+        )
+        retrieval_limit = int(limit)
+        if rerank_enabled:
+            retrieval_limit = max(
+                retrieval_limit,
+                int(getattr(self.app_settings, "RERANK_CANDIDATE_LIMIT", limit)),
+            )
+
         results = await self.vectordb_client.search_by_vector(
             collection_name=collection_name,
             vector=query_vector,
-            limit=limit,
+            limit=retrieval_limit,
             generation_id=generation_id,
             project_id=project.project_id,
             department_id=department_id,
+            query_text=text,
+            language=language,
+            doc_type=doc_type,
+            as_of=as_of,
         )
 
-        return results or []
+        results = results or []
+        if rerank_enabled:
+            results = self._rerank_documents(text, results)[:int(limit)]
+        return results
+
+    @classmethod
+    def _rerank_terms(cls, text: str) -> set[str]:
+        return tokenize(text)
+
+    @classmethod
+    def _rerank_documents(
+        cls,
+        query: str,
+        documents: list[RetrievedDocument],
+    ) -> list[RetrievedDocument]:
+        """Reorder candidates with a local lexical relevance signal.
+
+        This is deterministic and keeps documents in-process. It blends the
+        normalised first-stage score with query-term overlap and an exact
+        phrase bonus. The stored retrieval score is not changed.
+        """
+        if len(documents) < 2:
+            return documents
+
+        query_terms = cls._rerank_terms(query)
+        if not query_terms:
+            return documents
+
+        scores = [float(document.score) for document in documents]
+        low, high = min(scores), max(scores)
+        span = high - low
+        phrase = " ".join(query.lower().split())
+
+        ranked = []
+        for position, document in enumerate(documents):
+            document_terms = cls._rerank_terms(document.text)
+            overlap = len(query_terms & document_terms) / len(query_terms)
+            phrase_bonus = (
+                1.0 if phrase and phrase in document.text.lower() else 0.0
+            )
+            normalised_score = (
+                (float(document.score) - low) / span if span > 0 else 1.0
+            )
+            blended = (
+                0.4 * normalised_score
+                + 0.5 * overlap
+                + 0.1 * phrase_bonus
+            )
+            ranked.append((blended, -position, document))
+
+        ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [item[2] for item in ranked]
 
     QUOTE_MAX_CHARS = 240
 
@@ -353,6 +423,9 @@ class NLPController(BaseController):
         department_id: int | None = None,
         conversation_history: list[dict] | None = None,
         retrieved_documents: list[RetrievedDocument] | None = None,
+        language: str | None = None,
+        doc_type: str | None = None,
+        as_of: str | None = None,
     ):
 
         if not generation_id:
@@ -381,6 +454,9 @@ class NLPController(BaseController):
                 limit=limit,
                 generation_id=generation_id,
                 department_id=department_id,
+                language=language,
+                doc_type=doc_type,
+                as_of=as_of,
             )
 
             if retrieved_documents is None:
