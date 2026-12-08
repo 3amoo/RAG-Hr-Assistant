@@ -10,7 +10,9 @@ from models.ProjectModel import ProjectModel
 from controllers import NLPController
 from models import ResponseSignal
 from tasks.data_indexing import index_data_content
+import time
 from helpers.broker import BROKER_UNAVAILABLE_ERRORS, broker_unavailable_response
+from helpers.audit import audit_answer_event
 import uuid
 from models.ProjectIndexGenerationModel import ProjectIndexGenerationModel
 from models.ProjectIndexRunModel import ProjectIndexRunModel
@@ -19,6 +21,7 @@ from models.DepartmentModel import DepartmentModel
 from models.ConversationModel import ConversationModel
 from models.DepartmentModel import DepartmentModel
 from routes.schemes.nlp import AnswerRequest, PushRequest, SearchRequest
+
 
 # ======================================================
 # Func.
@@ -274,6 +277,7 @@ async def answer_rag(
         template_parser=request.app.template_parser,
     )
 
+    started_at = time.perf_counter()
     result = await nlp_controller.answer_rag_question(
         project=project,
         query=search_request.text,
@@ -288,6 +292,16 @@ async def answer_rag(
             if search_request.as_of is not None
             else None
         ),
+    )
+
+    audit_answer_event(
+        request,
+        project_id=project.project_id,
+        department_id=search_request.department_id,
+        conversation_id=conversation.conversation_id if conversation is not None else None,
+        generation_id=active_generation_id,
+        result=result,
+        latency_ms=(time.perf_counter() - started_at) * 1000,
     )
 
     if result.upstream_error:
