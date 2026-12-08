@@ -22,11 +22,13 @@ class DistanceMethodEnums(Enum):
 class PgVectorTableSchemeEnums(Enum):
     ID = 'id'
     TEXT = 'text'
+    TEXT_SEARCH = 'text_search'
     VECTOR = 'vector'
     CHUNK_ID = 'chunk_id'
     METADATA = 'metadata'
     GENERATION_ID = 'generation_id'
     _PREFIX = 'vectors_'
+
 
 class PgVectorDistanceMethodEnums(Enum):
     COSINE = "vector_cosine_ops"

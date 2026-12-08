@@ -51,6 +51,10 @@ class FakeVectorDB:
         generation_id=None,
         project_id=None,
         department_id=None,
+        query_text=None,
+        language=None,
+        doc_type=None,
+        as_of=None,
     ):
         self.search_calls.append(
             {
@@ -60,6 +64,10 @@ class FakeVectorDB:
                 "generation_id": generation_id,
                 "project_id": project_id,
                 "department_id": department_id,
+                "query_text": query_text,
+                "language": language,
+                "doc_type": doc_type,
+                "as_of": as_of,
             }
         )
         return self.documents[:limit]

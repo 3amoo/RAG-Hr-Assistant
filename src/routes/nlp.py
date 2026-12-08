@@ -178,6 +178,13 @@ async def search_index(request: Request, project_id: int, search_request: Search
         limit=search_request.limit,
         generation_id=str(active_generation_id),
         department_id=search_request.department_id,
+        language=search_request.language,
+        doc_type=search_request.doc_type,
+        as_of=(
+            search_request.as_of.isoformat()
+            if search_request.as_of is not None
+            else None
+        ),
     )
 
     if results is None:
@@ -274,6 +281,13 @@ async def answer_rag(
         generation_id=str(active_generation_id),
         department_id=search_request.department_id,
         conversation_history=history,
+        language=search_request.language,
+        doc_type=search_request.doc_type,
+        as_of=(
+            search_request.as_of.isoformat()
+            if search_request.as_of is not None
+            else None
+        ),
     )
 
     if result.upstream_error:

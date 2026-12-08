@@ -61,6 +61,9 @@ async def get_setup_utils():
         default_vector_size=settings.EMBEDDING_MODEL_SIZE,
         index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
         hnsw_ef_search=settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH,
+        hybrid_search_enabled=settings.HYBRID_SEARCH_ENABLED,
+        hybrid_candidate_limit=settings.HYBRID_SEARCH_CANDIDATE_LIMIT,
+        rrf_k=settings.HYBRID_RRF_K,
     )
     await vectordb_client.connect()
 
@@ -124,6 +127,7 @@ celery_app.conf.update(
         "tasks.process_workflow.push_after_process_task": {"queue": "data_indexing"},
         "tasks.process_workflow.process_and_push_workflow": {"queue": "file_processing"},
         "tasks.maintenance.clean_celery_executions_table": {"queue": "default"},
+        "tasks.maintenance.ensure_keyword_indexes": {"queue": "default"},
     },
 
     beat_schedule={

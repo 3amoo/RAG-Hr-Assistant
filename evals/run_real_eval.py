@@ -133,8 +133,92 @@ def calculate_retrieval_metrics(
     }
 
 
+def _mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _score_2_rate(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return sum(1.0 for value in values if value == 2) / len(values)
+
+
+def _refusal_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Calculate precision/recall/F1 for refusing when refusal is expected."""
+    expected = [bool(row["expected_refusal"]) for row in rows]
+    actual = [bool(row["actual_refusal"]) for row in rows]
+    true_positive = sum(want and got for want, got in zip(expected, actual))
+    false_positive = sum(not want and got for want, got in zip(expected, actual))
+    false_negative = sum(want and not got for want, got in zip(expected, actual))
+    true_negative = sum(not want and not got for want, got in zip(expected, actual))
+
+    precision = (
+        true_positive / (true_positive + false_positive)
+        if true_positive + false_positive
+        else None
+    )
+    recall = (
+        true_positive / (true_positive + false_negative)
+        if true_positive + false_negative
+        else None
+    )
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if precision is not None and recall is not None and precision + recall
+        else None
+    )
+    accuracy = (
+        (true_positive + true_negative) / len(rows) if rows else None
+    )
+    return {
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "confusion": {
+            "true_positive": true_positive,
+            "false_positive": false_positive,
+            "false_negative": false_negative,
+            "true_negative": true_negative,
+        },
+    }
+
+
+def summarize_human_review(case_results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize the Task 10.4 answer and citation review scores.
+
+    Unreviewed scores stay null. Cases with an upstream error are not counted
+    as pending review because no generated answer exists to review.
+    """
+    reviewable = [item for item in case_results if not item.get("upstream_error")]
+    answer_scores: list[float] = []
+    citation_scores: list[float] = []
+    pending = 0
+
+    for item in reviewable:
+        review = item.get("human_review") or {}
+        answer_score = review.get("answer_correct")
+        citation_score = review.get("semantic_citation_support")
+        if answer_score is None:
+            pending += 1
+        else:
+            answer_scores.append(float(answer_score))
+        if citation_score is not None:
+            citation_scores.append(float(citation_score))
+
+    return {
+        "reviewable_case_count": len(reviewable),
+        "reviewed_case_count": len(answer_scores),
+        "pending_case_count": pending,
+        "mean_answer_correctness": _mean(answer_scores),
+        "answer_correctness_score_2_rate": _score_2_rate(answer_scores),
+        "mean_semantic_citation_support": _mean(citation_scores),
+        "semantic_citation_support_score_2_rate": _score_2_rate(citation_scores),
+    }
+
+
 def summarize_case_results(case_results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Aggregate retrieval and refusal metrics without scoring answer semantics."""
+    """Aggregate retrieval, refusal and human-review metrics separately."""
     retrieval_rows = [
         item["retrieval_metrics"]
         for item in case_results
@@ -142,34 +226,40 @@ def summarize_case_results(case_results: list[dict[str, Any]]) -> dict[str, Any]
         and item["retrieval_metrics"].get("recall_at_k") is not None
     ]
     refusal_rows = [
-        item["answer"]["refusal_correct"]
+        item["answer"]
         for item in case_results
         if item.get("answer") is not None
-        and item["answer"].get("refusal_correct") is not None
+        and item["answer"].get("actual_refusal") is not None
     ]
-
-    def mean(values: list[float]) -> float | None:
-        return sum(values) / len(values) if values else None
+    refusal_metrics = _refusal_metrics(refusal_rows)
+    human_review = summarize_human_review(case_results)
 
     return {
         "case_count": len(case_results),
         "retrieval_case_count": len(retrieval_rows),
-        "mean_recall_at_k": mean(
+        "mean_recall_at_k": _mean(
             [float(item["recall_at_k"]) for item in retrieval_rows]
         ),
-        "hit_at_k_rate": mean(
+        "hit_at_k_rate": _mean(
             [1.0 if item["hit_at_k"] else 0.0 for item in retrieval_rows]
         ),
-        "mrr": mean(
+        "mrr": _mean(
             [float(item["reciprocal_rank"]) for item in retrieval_rows]
         ),
         "refusal_case_count": len(refusal_rows),
-        "refusal_accuracy": mean([1.0 if value else 0.0 for value in refusal_rows]),
+        "refusal_accuracy": refusal_metrics["accuracy"],
+        "refusal_precision": refusal_metrics["precision"],
+        "refusal_recall": refusal_metrics["recall"],
+        "refusal_f1": refusal_metrics["f1"],
+        "refusal_confusion": refusal_metrics["confusion"],
         "upstream_error_count": sum(
             1 for item in case_results if item.get("upstream_error")
         ),
-        "human_answer_correctness": None,
-        "human_semantic_citation_support": None,
+        "human_answer_correctness": human_review["mean_answer_correctness"],
+        "human_semantic_citation_support": human_review[
+            "mean_semantic_citation_support"
+        ],
+        "human_review": human_review,
         "note": (
             "Retrieval and refusal metrics are automated. Answer correctness and "
             "semantic citation support require human review."
@@ -467,6 +557,9 @@ async def _run(args: argparse.Namespace) -> int:
             default_vector_size=settings.EMBEDDING_MODEL_SIZE,
             index_threshold=settings.VECTOR_DB_PGVEC_INDEX_THRESHOLD,
             hnsw_ef_search=settings.VECTOR_DB_PGVEC_HNSW_EF_SEARCH,
+            hybrid_search_enabled=settings.HYBRID_SEARCH_ENABLED,
+            hybrid_candidate_limit=settings.HYBRID_SEARCH_CANDIDATE_LIMIT,
+            rrf_k=settings.HYBRID_RRF_K,
         )
         await vectordb_client.connect()
 
@@ -648,6 +741,11 @@ async def _run(args: argparse.Namespace) -> int:
                 "embedding_size": settings.EMBEDDING_MODEL_SIZE,
                 "distance_method": settings.VECTOR_DB_DISTANCE_METHOD,
                 "minimum_retrieval_score": settings.MIN_RETRIEVAL_SCORE,
+                "hybrid_search_enabled": settings.HYBRID_SEARCH_ENABLED,
+                "hybrid_search_candidate_limit": settings.HYBRID_SEARCH_CANDIDATE_LIMIT,
+                "hybrid_rrf_k": settings.HYBRID_RRF_K,
+                "rerank_enabled": settings.RERANK_ENABLED,
+                "rerank_candidate_limit": settings.RERANK_CANDIDATE_LIMIT,
                 "top_k": args.top_k,
             },
             "summary": summarize_case_results(case_results),
@@ -664,6 +762,9 @@ async def _run(args: argparse.Namespace) -> int:
                 "hit_at_k": "Whether at least one expected evidence section was retrieved.",
                 "mrr": "Mean reciprocal rank of the first retrieved expected evidence section.",
                 "refusal_accuracy": "Agreement between expected_refusal and the controller low_confidence refusal flag; upstream errors are excluded.",
+                "refusal_precision": "Of the cases the controller refused, the share where refusal was expected.",
+                "refusal_recall": "Of the cases where refusal was expected, the share the controller refused.",
+                "refusal_f1": "Harmonic mean of refusal precision and recall.",
                 "semantic_citation_support": "Not automatically measured; requires human review.",
             },
             "cases": case_results,
@@ -679,10 +780,17 @@ async def _run(args: argparse.Namespace) -> int:
         print(f"Recall@{args.top_k}: {summary['mean_recall_at_k']}")
         print(f"Hit@{args.top_k}: {summary['hit_at_k_rate']}")
         print(f"MRR: {summary['mrr']}")
+        print(f"Refusal precision: {summary['refusal_precision']}")
+        print(f"Refusal recall: {summary['refusal_recall']}")
+        print(f"Refusal F1: {summary['refusal_f1']}")
         print(f"Refusal accuracy: {summary['refusal_accuracy']}")
         print(f"Upstream errors: {summary['upstream_error_count']}")
-        print(f"Human answer correctness: pending")
-        print(f"Human semantic citation support: pending")
+        human = summary["human_review"]
+        print(
+            "Human review: "
+            f"{human['reviewed_case_count']}/{human['reviewable_case_count']} reviewed, "
+            f"{human['pending_case_count']} pending"
+        )
         print(f"Results saved to: {output_path}")
         return 1 if summary["upstream_error_count"] else 0
 

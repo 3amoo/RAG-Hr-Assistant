@@ -17,7 +17,8 @@ questions that are answered from the indexed content using OpenAI or Cohere.
   by a provider factory.
 - Vector storage in PostgreSQL + pgvector. Collections are
   named `vectors_<embedding_size>_<project_id>` for both backends.
-- Semantic search and RAG answers with English and Arabic prompt templates.
+- Semantic search with optional hybrid keyword fusion, metadata filters and
+  local reranking, plus RAG answers with English and Arabic prompt templates.
 - **Cited answers:** every grounded answer returns citations with chunk ID,
   document, page, section, score and a quoted snippet.
 - **Refusal:** retrievals below `MIN_RETRIEVAL_SCORE` are refused instead of
@@ -73,6 +74,28 @@ The answer endpoint returns:
 A refused question returns `signal: "rag_answer_refused"`, a short refusal
 answer, `citations: []` and `low_confidence: true`. There is no hosted demo and
 no public demo endpoint.
+
+Search and answer requests accept optional `language` (`ar` or `en`),
+`doc_type`, and `as_of` (ISO date) fields. They are applied inside the database
+query before the result limit, together with the project, active generation and
+department/General filters. `as_of` keeps undated chunks and excludes documents
+whose `effective_date` is later than the requested date; it does not yet pick
+the latest policy version.
+
+When `HYBRID_SEARCH_ENABLED=true`, the provider merges vector and PostgreSQL
+full-text ranks with reciprocal rank fusion. The API `score` remains the vector
+similarity; the response also exposes `rrf_score`, `vector_rank`,
+`keyword_rank` and `keyword_score` in chunk metadata for debugging. Keyword
+search uses the `simple` text-search configuration, which is shared by the
+synthetic English/Arabic evaluation corpus but does not provide
+language-specific stemming. New collections get the keyword column and index
+automatically; run `tasks.maintenance.ensure_keyword_indexes` once before
+enabling hybrid search on an existing database.
+
+`RERANK_ENABLED=true` reorders a wider candidate set with a local, deterministic
+lexical reranker. It makes no external provider calls and preserves the original
+chunk IDs, metadata and first-stage vector scores. It is not a semantic
+cross-encoder.
 
 ## Quick start with Docker
 
@@ -166,7 +189,14 @@ Key settings:
 - `GENERATION_BACKEND` / `EMBEDDING_BACKEND`: `OPENAI`, `COHERE`, or `GEMINI`.
   `GEMINI_API_KEY` is required when either backend is `GEMINI`.
 - `POSTGRES_*`: relational database connection.
-- `MIN_RETRIEVAL_SCORE`: lowest accepted cosine similarity (default `0.25`).
+- `MIN_RETRIEVAL_SCORE`: lowest accepted cosine similarity (default `0.21`,
+  calibrated for the configured embedding model).
+- `HYBRID_SEARCH_ENABLED`: merge vector and PostgreSQL full-text ranks with
+  reciprocal rank fusion (default `false`).
+- `HYBRID_SEARCH_CANDIDATE_LIMIT` / `HYBRID_RRF_K`: hybrid candidate depth and
+  RRF constant (defaults `30` and `60`).
+- `RERANK_ENABLED` / `RERANK_CANDIDATE_LIMIT`: optional local lexical reranking
+  of retrieved candidates (default disabled, candidate depth `20`).
 - `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND`: task queue endpoints.
 - `FLOWER_AUTH_USER` / `CELERY_FLOWER_PASSWORD`: Flower dashboard credentials.
 - `PRIMARY_LANG` / `DEFAULT_LANG`: prompt language (`en` or `ar`).
