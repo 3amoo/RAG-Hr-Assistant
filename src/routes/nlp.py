@@ -347,6 +347,7 @@ async def answer_rag(
             "citations": [item.model_dump() for item in result.citations],
             "low_confidence": result.low_confidence,
             "confidence_reason": result.confidence_reason,
+            "answer_status": result.answer_status,
             "upstream_error": None,
             "conversation_id": str(conversation.conversation_id),
         }

@@ -31,3 +31,4 @@ class RagAnswer(BaseModel):
     low_confidence: bool | None = None
     confidence_reason: str | None = None
     upstream_error: str | None = None
+    answer_status: str | None = None

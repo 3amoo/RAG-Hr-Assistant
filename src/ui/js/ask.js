@@ -10,6 +10,58 @@ let resultArea;
 let departmentSelect;
 let newConversationButton;
 
+// The answer area follows the language of the question (same rule as the server).
+let currentLang = "ar";
+
+const STRINGS = {
+  ar: {
+    loading: " جار الإجابة...",
+    answer: "الإجابة",
+    supported: "مدعومة بالنصوص",
+    lowConfidence: "ثقة منخفضة",
+    limitedBadge: "إجابة بقيد",
+    limitedNote: "المستندات لا تحدد قيمة أو حكمًا محددًا لهذا السؤال. تُظهر الإجابة ما تنص عليه المستندات فقط؛ راجع الاقتباسات.",
+    citations: "الاقتباسات",
+    citation: "اقتباس",
+    file: "اسم الملف",
+    docType: "نوع المستند",
+    page: "الصفحة",
+    section: "القسم",
+    effectiveDate: "تاريخ السريان",
+    language: "اللغة",
+    refusedTitle: "لم أتمكن من الإجابة",
+    refusedBody: "لم أجد ما يكفي من معلومات ذات صلة في المستندات. جرّب إعادة صياغة السؤال أو رفع مستند ذي صلة.",
+  },
+  en: {
+    loading: " Answering...",
+    answer: "Answer",
+    supported: "Supported by the documents",
+    lowConfidence: "Low confidence",
+    limitedBadge: "Answer with a limitation",
+    limitedNote: "The documents do not set a specific value or rule for this question. The answer shows only what the documents state; check the citations.",
+    citations: "Citations",
+    citation: "Citation",
+    file: "File name",
+    docType: "Document type",
+    page: "Page",
+    section: "Section",
+    effectiveDate: "Effective date",
+    language: "Language",
+    refusedTitle: "I couldn't answer",
+    refusedBody: "I couldn't find enough relevant information in the documents. Try rephrasing the question or uploading a relevant document.",
+  },
+};
+
+// Translates a UI string for the current answer language.
+function t(key) {
+  return STRINGS[currentLang][key];
+}
+
+// Same rule as the server: any Arabic letter means an Arabic question.
+function detectLang(text) {
+  return /[\u0600-\u06FF]/.test(text) ? "ar" : "en";
+}
+
 // Creates a DOM element with an optional class name and text content.
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -42,7 +94,7 @@ function updateCounter() {
 // Replaces the result area with a spinner.
 function showLoading() {
   const wrapper = el("div", "alert alert-info");
-  wrapper.append(el("span", "spinner"), el("span", "", " جار الإجابة..."));
+  wrapper.append(el("span", "spinner"), el("span", "", t("loading")));
   resultArea.replaceChildren(wrapper);
 }
 
@@ -81,17 +133,17 @@ function createCitation(item, index) {
 
   const head = el("div", "citation-card__head");
   head.append(
-    el("span", "badge badge-info", `اقتباس ${index}`),
+    el("span", "badge badge-info", `${t("citation")} ${index}`),
     el("code", "code-block", formatScore(item.score))
   );
 
   const meta = el("dl", "kv");
-  addMetaRow(meta, "اسم الملف", item.asset_name, false);
-  addMetaRow(meta, "نوع المستند", item.doc_type, false);
-  addMetaRow(meta, "الصفحة", item.page, true);
-  addMetaRow(meta, "القسم", item.section, false);
-  addMetaRow(meta, "تاريخ السريان", item.effective_date, false);
-  addMetaRow(meta, "اللغة", item.language, false);
+  addMetaRow(meta, t("file"), item.asset_name, false);
+  addMetaRow(meta, t("docType"), item.doc_type, false);
+  addMetaRow(meta, t("page"), item.page, true);
+  addMetaRow(meta, t("section"), item.section, false);
+  addMetaRow(meta, t("effectiveDate"), item.effective_date, false);
+  addMetaRow(meta, t("language"), item.language, false);
 
   const quote = el("blockquote", "citation-card__quote", String(item.quote ?? ""));
   quote.dir = "auto";
@@ -100,25 +152,22 @@ function createCitation(item, index) {
   return card;
 }
 
-// Shows the answer, its confidence badge, and any cited sources.
-function showSuccess(data) {
+// Renders an answer card with a status badge, an optional note, and citations.
+function renderAnswerCard(data, badgeClass, badgeText, note) {
   const card = el("div", "answer-card");
   const head = el("div", "answer-card__head");
-  head.append(el("h2", "", "الإجابة"));
-
-  const lowConfidence = Boolean(data.low_confidence);
-  head.append(
-    el("span", `badge ${lowConfidence ? "badge-warning" : "badge-success"}`,
-      lowConfidence ? "ثقة منخفضة" : "مدعومة بالنصوص")
-  );
+  head.append(el("h2", "", t("answer")));
+  head.append(el("span", `badge ${badgeClass}`, badgeText));
 
   const text = el("p", "answer-card__text", String(data.answer ?? ""));
   text.dir = "auto";
   card.append(head, text);
 
+  if (note) card.append(el("p", "settings-hint", note));
+
   const citations = Array.isArray(data.citations) ? data.citations : [];
   if (citations.length > 0) {
-    card.append(el("h3", "", "الاقتباسات"));
+    card.append(el("h3", "", t("citations")));
     const list = el("ol", "result-list");
     citations.forEach((item, index) => list.append(createCitation(item, index + 1)));
     card.append(list);
@@ -127,13 +176,25 @@ function showSuccess(data) {
   resultArea.replaceChildren(card);
 }
 
+// Shows the answer, its confidence badge, and any cited sources.
+function showSuccess(data) {
+  const lowConfidence = Boolean(data.low_confidence);
+  renderAnswerCard(
+    data,
+    lowConfidence ? "badge-warning" : "badge-success",
+    lowConfidence ? t("lowConfidence") : t("supported")
+  );
+}
+
+// Shows what the documents say when they do not give a specific value.
+function showLimited(data) {
+  renderAnswerCard(data, "badge-info", t("limitedBadge"), t("limitedNote"));
+}
+
 // Shows a distinct refusal state without exposing scoring internals.
 function showRefused() {
   const box = el("div", "alert alert-warning");
-  box.append(
-    el("h2", "", "لم أتمكن من الإجابة"),
-    el("p", "", "لم أجد ما يكفي من معلومات ذات صلة في المستندات. جرّب إعادة صياغة السؤال أو رفع مستند ذي صلة.")
-  );
+  box.append(el("h2", "", t("refusedTitle")), el("p", "", t("refusedBody")));
   resultArea.replaceChildren(box);
 }
 
@@ -155,6 +216,9 @@ async function runAsk() {
   const limit = Number.isInteger(parsedLimit) && parsedLimit >= 1 ? parsedLimit : 5;
   const conversationId = getCurrentConversationId(departmentId);
 
+  currentLang = detectLang(text);
+  resultArea.dir = currentLang === "ar" ? "rtl" : "ltr";
+
   submitButton.disabled = true;
   newConversationButton.disabled = true;
   showLoading();
@@ -169,6 +233,8 @@ async function runAsk() {
 
     if (result.error) {
       showAlert("error", result.error);
+    } else if (result.data?.answer_status === "limited") {
+      showLimited(result.data);
     } else if (result.data?.signal === "rag_answer_success") {
       showSuccess(result.data);
     } else if (result.data?.signal === "rag_answer_refused") {

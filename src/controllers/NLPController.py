@@ -359,6 +359,7 @@ class NLPController(BaseController):
             citations=[],
             low_confidence=True,
             confidence_reason=reason,
+            answer_status="refused",
         )
 
     def _upstream_error(self, message: str) -> RagAnswer:
@@ -369,6 +370,29 @@ class NLPController(BaseController):
             confidence_reason=None,
             upstream_error=message,
         )
+
+    REFUSAL_PHRASES = (
+        "لم ترد هذه المعلومة في المستندات المقدمة",
+        "The provided documents do not state this",
+        "لا تتوفر معلومات كافية في المستندات المفهرسة للإجابة عن هذا السؤال",
+        "The available documents do not contain sufficient information to answer this question",
+    )
+    LIMITED_MIN_CHARS = 25
+
+    @classmethod
+    def _answer_status(cls, answer_text: str, refusal: bool, citation_count: int) -> str:
+        """Display state only. It never changes low_confidence or refusal metrics."""
+        if not refusal:
+            return "answered"
+        if citation_count == 0:
+            return "refused"
+
+        remainder = answer_text or ""
+        for phrase in cls.REFUSAL_PHRASES:
+            remainder = remainder.replace(phrase, " ")
+        remainder = re.sub(r"[\W_]+", "", remainder)
+
+        return "limited" if len(remainder) >= cls.LIMITED_MIN_CHARS else "refused"
 
     def _needs_query_rewrite(self, query: str, history: list[dict] | None) -> bool:
         if not history:
@@ -561,6 +585,9 @@ class NLPController(BaseController):
         return RagAnswer(
             answer=answer_text,
             citations=[self._build_citation(doc) for doc in selected_documents],
+            answer_status=self._answer_status(
+                answer_text, bool(model_refusal), len(selected_documents)
+            ),
             low_confidence=model_refusal,
             confidence_reason=(
                 "model_refusal"
