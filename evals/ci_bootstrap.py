@@ -94,4 +94,52 @@ def main() -> int:
     dataset = json.loads(DATASET.read_text(encoding="utf-8"))
 
     with httpx.Client(base_url=args.base_url, headers=headers, timeout=60) as client:
+        _wait_for_health(client, timeout=120)
 
+        # Do not write to PostgreSQL until the API is ready. This also avoids
+        # creating an orphaned duplicate department when readiness fails/retries.
+        department_id = _create_department("CI Eval")
+
+        for document in dataset["corpus_documents"]:
+            path = ROOT / document["path"]
+            with path.open("rb") as handle:
+                response = client.post(
+                    f"/api/v1/data/upload/{args.project_id}",
+                    files={"file": (path.name, handle, "text/plain")},
+                    data={
+                        "department_id": str(department_id),
+                        "language": document["language"],
+                        "effective_date": document["effective_date"],
+                    },
+                )
+            if response.status_code != 200:
+                raise RuntimeError(f"Upload failed for {path.name}: {response.text}")
+
+        response = client.post(
+            f"/api/v1/data/process-and-push/{args.project_id}",
+            json={"do_reset": 0},
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"process-and-push failed: {response.text}")
+
+        # The info endpoint returns 400 until an active generation exists.
+        deadline = time.monotonic() + args.index_timeout
+        while time.monotonic() < deadline:
+            info = client.get(f"/api/v1/nlp/index/info/{args.project_id}")
+            if info.status_code == 200:
+                break
+            time.sleep(5)
+        else:
+            raise RuntimeError("Indexing did not finish before the timeout")
+
+    print(f"PROJECT_ID={args.project_id}")
+    print(f"DEPARTMENT_ID={department_id}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:  # noqa: BLE001
+        print(f"Bootstrap failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
