@@ -1,6 +1,3 @@
-
-
-
 #!/usr/bin/env python3
 """Prepare an empty database for the real-pipeline evaluation (CI use).
 
